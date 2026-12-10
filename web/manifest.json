@@ -1,0 +1,12 @@
+{
+    "name": "Pijat Netra | Daftar mitra",
+    "short_name": "Pijat Netra",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#FAF8F3",
+    "theme_color": "#235B50",
+    "description": "Pendaftaran mitra Pijat Netra, layanan dari rekan difabel.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": []
+}
