@@ -10,8 +10,8 @@ enum UserRole {
     heroSubtitle: 'Layanan pijat dengan pendampingan unit organisasi.',
   ),
   terapis(
-    label: 'Terapis',
-    demoName: 'Terapis A',
+    label: 'Mitra',
+    demoName: 'Mitra Demo',
     demoEmail: 'terapis@contoh.id',
     demoPhone: '08xx-xxxx-5678',
     heroTitle: 'Siap melayani,\ndengan pendampingan.',

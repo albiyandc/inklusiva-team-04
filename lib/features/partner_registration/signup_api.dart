@@ -3,16 +3,22 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-enum SignupResult { created, invalidRequest, conflict, unavailable, uncertain }
+enum SignupResult {
+  created,
+  invalidRequest,
+  conflict,
+  unavailable,
+  uncertain,
+  roleNotConfigured,
+}
 
 class SignupApi {
-  SignupApi._(this._endpoint, this._createClient);
-
-  static const _mitraRoleId = 20;
+  SignupApi._(this._endpoint, this._createClient, this._mitraRoleId);
 
   static SignupApi? fromConfig({
     required String baseUrl,
     http.Client Function() createClient = http.Client.new,
+    int mitraRoleId = const int.fromEnvironment('MITRA_ROLE_ID'),
   }) {
     final uri = Uri.tryParse(baseUrl.trim());
     if (uri == null ||
@@ -29,17 +35,37 @@ class SignupApi {
     return SignupApi._(
       uri.replace(path: '$basePath/api/v1/auth/signup'),
       createClient,
+      mitraRoleId,
     );
   }
 
   final Uri _endpoint;
   final http.Client Function() _createClient;
+  final int _mitraRoleId;
 
   Future<SignupResult> createAccount({
     required String fullName,
     required String email,
     required String password,
-  }) async {
+  }) {
+    if (_mitraRoleId <= 0 || _mitraRoleId == 20) {
+      return Future.value(SignupResult.roleNotConfigured);
+    }
+    return _createAccount(fullName, email, password, _mitraRoleId);
+  }
+
+  Future<SignupResult> createCustomerAccount({
+    required String fullName,
+    required String email,
+    required String password,
+  }) => _createAccount(fullName, email, password, 20);
+
+  Future<SignupResult> _createAccount(
+    String fullName,
+    String email,
+    String password,
+    int roleId,
+  ) async {
     final request = http.Request('POST', _endpoint)
       ..followRedirects = false
       ..headers.addAll({
@@ -50,7 +76,7 @@ class SignupApi {
         'email': email,
         'full_name': fullName,
         'master_password': password,
-        'id_user_role': _mitraRoleId,
+        'id_user_role': roleId,
       });
 
     final client = _createClient();

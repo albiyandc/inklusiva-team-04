@@ -8,6 +8,9 @@ import '../customer/customer_api.dart';
 import '../customer/customer_location_page.dart';
 import '../customer/customer_models.dart';
 import '../customer/location_service.dart';
+import '../demo_orders/demo_order_pages.dart';
+import '../demo_orders/demo_order_store.dart';
+import '../mitra/mitra_page.dart';
 import '../partner_registration/signup_api.dart';
 
 class HomeShellPage extends StatefulWidget {
@@ -32,13 +35,14 @@ class HomeShellPage extends StatefulWidget {
 
 class _HomeShellPageState extends State<HomeShellPage> {
   int _tabIndex = 0;
-  bool _therapistAvailable = true;
-  bool _soundNotification = true;
-  bool _vibrationFeedback = true;
   bool _loadingMitra = false;
   String? _mitraError;
   List<MitraSummary> _mitraList = const [];
   CustomerProfile? _customerProfile;
+
+  String get _demoCustomer => widget.session.isDemo
+      ? DemoOrderStore.demoCustomer
+      : 'pelanggan:${widget.session.email.trim().toLowerCase()}';
 
   @override
   void initState() {
@@ -102,7 +106,20 @@ class _HomeShellPageState extends State<HomeShellPage> {
     });
   }
 
-  void _logout() {
+  Future<void> _logout() async {
+    if (widget.session.role == UserRole.terapis &&
+        !widget.session.isDemo &&
+        (widget.session.refreshToken?.isNotEmpty ?? false)) {
+      try {
+        await widget.authApi?.forgetMitraSession();
+      } catch (_) {
+        if (mounted) {
+          _showPrototypeNotice('Sesi belum dapat dihapus. Coba keluar lagi.');
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
         builder: (_) => LoginPage(
@@ -131,7 +148,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
   Widget build(BuildContext context) {
     return switch (widget.session.role) {
       UserRole.pelanggan => _buildPelangganShell(context),
-      UserRole.terapis => _buildTerapisShell(context),
+      UserRole.terapis => MitraPage(
+        session: widget.session,
+        onLogout: _logout,
+        locationService: widget.locationService,
+        api: widget.authApi?.mitraApi,
+        authApi: widget.authApi,
+        customerApi: widget.customerApi,
+      ),
       UserRole.pengelola => _buildPengelolaShell(context),
     };
   }
@@ -142,28 +166,29 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   Widget _buildPelangganShell(BuildContext context) {
     const titles = ['Beranda', 'Pesanan saya', 'Akun'];
-    final hasLiveProfile = _customerProfile != null;
+    final canLogout = _customerProfile != null || widget.session.isDemo;
     return Scaffold(
       appBar: _buildHeader(
         context,
         title: titles[_tabIndex],
         subtitle: widget.session.contextBadge,
-        showLogout: hasLiveProfile,
+        showLogout: canLogout,
       ),
-      body: _centeredBody(
-        context,
-        switch (_tabIndex) {
-          0 => _pelangganBeranda(context),
-          1 => _pelangganPesanan(context),
-          _ => _pelangganAkun(context),
-        },
-      ),
+      body: _centeredBody(context, switch (_tabIndex) {
+        0 => _pelangganBeranda(context),
+        1 => _pelangganPesanan(context),
+        _ => _pelangganAkun(context),
+      }),
       bottomNavigationBar: _bottomNav(
         selectedIndex: _tabIndex,
         onTap: (i) => setState(() => _tabIndex = i),
         items: const [
           _NavItem(Icons.home_outlined, Icons.home, 'Beranda'),
-          _NavItem(Icons.calendar_today_outlined, Icons.calendar_today, 'Pesanan'),
+          _NavItem(
+            Icons.calendar_today_outlined,
+            Icons.calendar_today,
+            'Pesanan',
+          ),
           _NavItem(Icons.account_circle_outlined, Icons.account_circle, 'Akun'),
         ],
       ),
@@ -171,6 +196,36 @@ class _HomeShellPageState extends State<HomeShellPage> {
   }
 
   Widget _pelangganBeranda(BuildContext context) {
+    if (widget.session.isDemo) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Pilih mitra pijat',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 12),
+          demoNotice,
+          FilledButton(
+            onPressed: () => openOrderPage(
+              context,
+              DemoOrderForm(
+                customer: _demoCustomer,
+                mitra: DemoOrderStore.demoMitra,
+                mitraName: 'Mitra contoh',
+              ),
+            ),
+            child: const Text('Pesan ke Mitra contoh'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () =>
+                openOrderPage(context, DemoOrderList(account: _demoCustomer)),
+            child: const Text('Buka pesanan demo'),
+          ),
+        ],
+      );
+    }
     final profile = _customerProfile;
     if (profile != null) {
       return _pelangganLiveBeranda(context, profile);
@@ -216,9 +271,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     const SizedBox(height: 4),
                     Text(
                       'Alamat contoh pelanggan',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: BrandColors.muted),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: BrandColors.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -242,9 +297,21 @@ class _HomeShellPageState extends State<HomeShellPage> {
         _assuranceBanner('Pendampingan oleh unit organisasi.'),
         const SizedBox(height: 16),
         for (final service in const [
-          ('Relaksasi tubuh', 'Pilihan durasi 60 atau 90 menit', Icons.spa_outlined),
-          ('Pijat refleksi', 'Pilihan durasi 60 atau 90 menit', Icons.volunteer_activism_outlined),
-          ('Pijat punggung', 'Pilihan durasi 60 atau 90 menit', Icons.accessibility_new_outlined),
+          (
+            'Relaksasi tubuh',
+            'Pilihan durasi 60 atau 90 menit',
+            Icons.spa_outlined,
+          ),
+          (
+            'Pijat refleksi',
+            'Pilihan durasi 60 atau 90 menit',
+            Icons.volunteer_activism_outlined,
+          ),
+          (
+            'Pijat punggung',
+            'Pilihan durasi 60 atau 90 menit',
+            Icons.accessibility_new_outlined,
+          ),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -361,7 +428,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ),
             ),
             if (!_loadingMitra && widget.customerApi != null)
-              TextButton(onPressed: _loadMitra, child: const Text('Muat ulang')),
+              TextButton(
+                onPressed: _loadMitra,
+                child: const Text('Muat ulang'),
+              ),
           ],
         ),
         const SizedBox(height: 10),
@@ -470,6 +540,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: () => openOrderPage(
+                        context,
+                        DemoOrderForm(
+                          customer: _demoCustomer,
+                          mitra: 'mitra:${mitra.id}',
+                          mitraName: mitra.namaLengkap,
+                        ),
+                      ),
+                      child: const Text('Buat pesanan demo'),
+                    ),
                   ],
                 ),
               ),
@@ -494,28 +576,13 @@ class _HomeShellPageState extends State<HomeShellPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.calendar_today_outlined, size: 32, color: BrandColors.green),
-        const SizedBox(height: 16),
-        Text(
-          'Belum ada pesanan.',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: BrandColors.green,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Pilih layanan dan jadwal untuk membuat pesanan pertamamu.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: BrandColors.muted),
-        ),
-        const SizedBox(height: 20),
+        demoNotice,
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
-            onPressed: () => _showPrototypeNotice('Riwayat layanan masih kosong.'),
-            child: const Text('Riwayat layanan'),
+            onPressed: () =>
+                openOrderPage(context, DemoOrderList(account: _demoCustomer)),
+            child: const Text('Buka pesanan demo'),
           ),
         ),
         const SizedBox(height: 12),
@@ -544,11 +611,17 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 _keyValueRow('Kode pelanggan', profile.kodeCustomer),
                 const Divider(height: 20),
               ],
-              _keyValueRow('Nama', profile?.namaLengkap ?? widget.session.fullName),
+              _keyValueRow(
+                'Nama',
+                profile?.namaLengkap ?? widget.session.fullName,
+              ),
               const Divider(height: 20),
               _keyValueRow('Email', profile?.email ?? widget.session.email),
               const Divider(height: 20),
-              _keyValueRow('Nomor ponsel', profile?.noHp ?? widget.session.phone),
+              _keyValueRow(
+                'Nomor ponsel',
+                profile?.noHp ?? widget.session.phone,
+              ),
               if (profile != null) ...[
                 const Divider(height: 20),
                 _keyValueRow('Jenis kelamin', profile.genderLabel),
@@ -581,7 +654,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
         ),
         if (widget.session.apiProof case final proof?) ...[
           const SizedBox(height: 16),
-          Text('Bukti koneksi API', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Bukti koneksi API',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 10),
           _apiProofDetailsCard(proof),
         ],
@@ -606,9 +682,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
                       profile != null
                           ? 'Perbarui koordinat GPS dan alamat layanan'
                           : 'Kelola alamat tersimpan',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: BrandColors.muted),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: BrandColors.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -619,7 +695,8 @@ class _HomeShellPageState extends State<HomeShellPage> {
         ),
         const SizedBox(height: 12),
         _surfaceCard(
-          onTap: () => _showPrototypeNotice('Hubungi unit pengelola (simulasi).'),
+          onTap: () =>
+              _showPrototypeNotice('Hubungi unit pengelola (simulasi).'),
           child: Row(
             children: [
               Expanded(
@@ -632,9 +709,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
                     ),
                     Text(
                       'Hubungi unit pengelola',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(color: BrandColors.muted),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: BrandColors.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -650,319 +727,6 @@ class _HomeShellPageState extends State<HomeShellPage> {
             key: const ValueKey('logout_button'),
             onPressed: _logout,
             child: const Text('Keluar akun'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // TERAPIS SHELL (Mockup T01, T04, T05, T06)
-  // ---------------------------------------------------------------------------
-
-  Widget _buildTerapisShell(BuildContext context) {
-    const titles = ['Beranda terapis', 'Jadwal saya', 'Pendapatan', 'Bantuan'];
-    return Scaffold(
-      appBar: _buildHeader(
-        context,
-        title: titles[_tabIndex],
-        subtitle: widget.session.contextBadge,
-        showLogout: true,
-      ),
-      body: _centeredBody(
-        context,
-        switch (_tabIndex) {
-          0 => _terapisBeranda(context),
-          1 => _terapisJadwal(context),
-          2 => _terapisPendapatan(context),
-          _ => _terapisBantuan(context),
-        },
-      ),
-      bottomNavigationBar: _bottomNav(
-        selectedIndex: _tabIndex,
-        onTap: (i) => setState(() => _tabIndex = i),
-        items: const [
-          _NavItem(Icons.home_outlined, Icons.home, 'Beranda'),
-          _NavItem(Icons.calendar_today_outlined, Icons.calendar_today, 'Jadwal'),
-          _NavItem(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Pendapatan'),
-          _NavItem(Icons.headset_mic_outlined, Icons.headset_mic, 'Bantuan'),
-        ],
-      ),
-    );
-  }
-
-  Widget _terapisBeranda(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _apiStatusBanner(context),
-        Text(
-          'Siap menerima\npesanan hari ini?',
-          style: _headlineStyle(context),
-        ),
-        const SizedBox(height: 14),
-        Semantics(
-          toggled: _therapistAvailable,
-          label: 'Status ketersediaan terapis',
-          child: InkWell(
-            onTap: () => setState(() => _therapistAvailable = !_therapistAvailable),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 52),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: _therapistAvailable
-                    ? BrandColors.paleGreen
-                    : BrandColors.goldSoft,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _therapistAvailable
-                      ? BrandColors.green.withValues(alpha: .3)
-                      : BrandColors.gold,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    _therapistAvailable
-                        ? Icons.check_circle_outline
-                        : Icons.pause_circle_outline,
-                    color: _therapistAvailable
-                        ? BrandColors.green
-                        : BrandColors.ink,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _therapistAvailable
-                          ? 'Bisa menerima pesanan'
-                          : 'Sedang beristirahat',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: _therapistAvailable
-                            ? BrandColors.green
-                            : BrandColors.ink,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    'Ubah',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: _therapistAvailable
-                          ? BrandColors.green
-                          : BrandColors.ink,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Nonaktifkan ketersediaan saat kamu sedang beristirahat.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: BrandColors.muted),
-        ),
-        const SizedBox(height: 20),
-        _surfaceCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Pesanan berikutnya',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Relaksasi tubuh',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              _keyValueRow('Durasi', '60 menit'),
-              const SizedBox(height: 6),
-              _keyValueRow('Jadwal', '10 Okt 2026, 14.00'),
-              const SizedBox(height: 6),
-              _keyValueRow('Lokasi', 'Alamat contoh pelanggan'),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => _showPrototypeNotice(
-                    'Detail pesanan masuk (T02) akan terhubung pada tahap berikutnya.',
-                  ),
-                  child: const Text('Lihat pesanan'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        _assuranceBanner('Unit membantu menyiapkan perjalananmu.'),
-        if (widget.session.apiProof case final proof?) ...[
-          const SizedBox(height: 14),
-          _apiProofDetailsCard(proof),
-        ],
-      ],
-    );
-  }
-
-  Widget _terapisJadwal(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('10 Okt 2026, 14.00', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 6),
-        Text(
-          'Jadwal contoh untuk tugas.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: BrandColors.muted,
-          ),
-        ),
-        const SizedBox(height: 16),
-        _surfaceCard(
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: BrandColors.paleGreen,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.event_available, color: BrandColors.green),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Relaksasi tubuh',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                    ),
-                    Text('60 menit', style: TextStyle(color: BrandColors.muted)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        _assuranceBanner('Menunggu konfirmasi'),
-      ],
-    );
-  }
-
-  Widget _terapisPendapatan(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: BrandColors.green,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Pendapatan layanan (contoh)',
-                style: TextStyle(
-                  color: BrandColors.paleGreen,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'Rp96.000',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  color: BrandColors.goldOnDark,
-                ),
-              ),
-              SizedBox(height: 6),
-              Text(
-                'Belum dicairkan oleh unit.',
-                style: TextStyle(color: BrandColors.paleGreen),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Rincian layanan contoh',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        _surfaceCard(
-          child: Column(
-            children: [
-              _keyValueRow('Tarif layanan', 'Rp120.000'),
-              const Divider(height: 20),
-              _keyValueRow('Bagian terapis', 'Rp96.000'),
-              const Divider(height: 20),
-              _keyValueRow('Bagian unit', 'Rp24.000'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Biaya mobilisasi terpisah dari bagi hasil layanan.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: BrandColors.muted),
-        ),
-      ],
-    );
-  }
-
-  Widget _terapisBantuan(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Unit siap\nmembantumu.',
-          style: _headlineStyle(context),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Preferensi notifikasi',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 10),
-        SwitchListTile(
-          value: _soundNotification,
-          activeThumbColor: BrandColors.green,
-          tileColor: BrandColors.paleGreen,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          title: const Text('Pemberitahuan suara'),
-          onChanged: (v) => setState(() => _soundNotification = v),
-        ),
-        const SizedBox(height: 10),
-        SwitchListTile(
-          value: _vibrationFeedback,
-          activeThumbColor: BrandColors.green,
-          tileColor: BrandColors.paleGreen,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          title: const Text('Umpan balik getar'),
-          onChanged: (v) => setState(() => _vibrationFeedback = v),
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: () => _showPrototypeNotice(
-              'Simulasi panggilan ke unit pendamping.',
-            ),
-            child: const Text('Hubungi unit pendamping'),
           ),
         ),
       ],
@@ -987,23 +751,32 @@ class _HomeShellPageState extends State<HomeShellPage> {
         subtitle: widget.session.contextBadge,
         showLogout: true,
       ),
-      body: _centeredBody(
-        context,
-        switch (_tabIndex) {
-          0 => _pengelolaPesanan(context),
-          1 => _pengelolaPenugasan(context),
-          2 => _pengelolaVerifikasi(context),
-          _ => _pengelolaKeuangan(context),
-        },
-      ),
+      body: _centeredBody(context, switch (_tabIndex) {
+        0 => _pengelolaPesanan(context),
+        1 => _pengelolaPenugasan(context),
+        2 => _pengelolaVerifikasi(context),
+        _ => _pengelolaKeuangan(context),
+      }),
       bottomNavigationBar: _bottomNav(
         selectedIndex: _tabIndex,
         onTap: (i) => setState(() => _tabIndex = i),
         items: const [
           _NavItem(Icons.checklist_outlined, Icons.checklist, 'Pesanan'),
-          _NavItem(Icons.directions_car_outlined, Icons.directions_car, 'Penugasan'),
-          _NavItem(Icons.verified_user_outlined, Icons.verified_user, 'Verifikasi'),
-          _NavItem(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Keuangan'),
+          _NavItem(
+            Icons.directions_car_outlined,
+            Icons.directions_car,
+            'Penugasan',
+          ),
+          _NavItem(
+            Icons.verified_user_outlined,
+            Icons.verified_user,
+            'Verifikasi',
+          ),
+          _NavItem(
+            Icons.account_balance_wallet_outlined,
+            Icons.account_balance_wallet,
+            'Keuangan',
+          ),
         ],
       ),
     );
@@ -1014,10 +787,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _apiStatusBanner(context),
-        Text(
-          'Operasional hari ini.',
-          style: _headlineStyle(context),
-        ),
+        Text('Operasional hari ini.', style: _headlineStyle(context)),
         const SizedBox(height: 12),
         _keyValueRow('Pesanan aktif', '1 pesanan'),
         const SizedBox(height: 14),
@@ -1029,8 +799,14 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Terapis tersedia', style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text('1 terapis', style: TextStyle(color: BrandColors.muted)),
+                    Text(
+                      'Terapis tersedia',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      '1 terapis',
+                      style: TextStyle(color: BrandColors.muted),
+                    ),
                   ],
                 ),
               ),
@@ -1047,7 +823,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Transaksi aktif', style: TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      'Transaksi aktif',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     Text(
                       'Pembayaran belum dikonfirmasi',
                       style: TextStyle(color: BrandColors.muted),
@@ -1069,11 +848,17 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   const Expanded(
                     child: Text(
                       'PSN-001 / contoh',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: BrandColors.goldSoft,
                       borderRadius: BorderRadius.circular(20),
@@ -1117,7 +902,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('PSN-001 / contoh', style: TextStyle(color: BrandColors.muted)),
+        const Text(
+          'PSN-001 / contoh',
+          style: TextStyle(color: BrandColors.muted),
+        ),
         const SizedBox(height: 10),
         _surfaceCard(
           child: Column(
@@ -1127,7 +915,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 'Relaksasi tubuh',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
-              const Text('10 Okt 2026, 14.00', style: TextStyle(color: BrandColors.muted)),
+              const Text(
+                '10 Okt 2026, 14.00',
+                style: TextStyle(color: BrandColors.muted),
+              ),
               const Divider(height: 20),
               _keyValueRow('Durasi', '60 menit'),
               const SizedBox(height: 6),
@@ -1145,7 +936,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Terapis A / contoh', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          'Terapis A / contoh',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 12),
         Container(
           width: double.infinity,
@@ -1160,7 +954,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
               SizedBox(width: 8),
               Text(
                 'Perlu diperiksa',
-                style: TextStyle(fontWeight: FontWeight.w700, color: BrandColors.ink),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: BrandColors.ink,
+                ),
               ),
             ],
           ),
@@ -1195,7 +992,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
           ),
         ),
         const SizedBox(height: 16),
-        Text('Pembagian layanan', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          'Pembagian layanan',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         _surfaceCard(
           child: Column(
@@ -1265,7 +1065,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.verified_outlined, color: BrandColors.green, size: 20),
+              const Icon(
+                Icons.verified_outlined,
+                color: BrandColors.green,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1444,7 +1248,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.verified_user_outlined, color: BrandColors.green, size: 20),
+          const Icon(
+            Icons.verified_user_outlined,
+            color: BrandColors.green,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1484,10 +1292,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: BrandColors.muted),
-          ),
+          child: Text(label, style: const TextStyle(color: BrandColors.muted)),
         ),
         const SizedBox(width: 12),
         Expanded(

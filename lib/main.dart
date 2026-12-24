@@ -26,6 +26,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: LoginPage(
+        restoreSession: true,
         authApi: AuthApi.fromConfig(baseUrl: apiBaseUrl),
         signupApi: SignupApi.fromConfig(baseUrl: apiBaseUrl),
         customerApi: CustomerApi.fromConfig(baseUrl: apiBaseUrl),

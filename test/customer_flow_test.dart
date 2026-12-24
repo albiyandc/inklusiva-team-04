@@ -183,6 +183,9 @@ void main() {
         find.byKey(const ValueKey('login_password')),
         _customerPassword,
       );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('login_submit_button')),
+      );
       await tester.tap(find.byKey(const ValueKey('login_submit_button')));
       await tester.pumpAndSettle();
 
@@ -268,55 +271,56 @@ void main() {
     },
   );
 
-  testWidgets('complete profile handles 409 phone conflict on the phone field', (
-    tester,
-  ) async {
-    final customerApi = CustomerApi.fromConfig(
-      baseUrl: _baseUrl,
-      createClient: () => MockClient(
-        (_) async =>
-            http.Response(jsonEncode({'error': 'no_hp already exists'}), 409),
-      ),
-    )!;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(),
-        home: CompleteCustomerProfilePage(
-          session: const UserSession(
-            fullName: 'Budi Santoso',
-            email: _customerEmail,
-            phone: '',
-            role: UserRole.pelanggan,
-            accessToken: 'jwt-token',
-          ),
-          userId: 15,
-          customerApi: customerApi,
+  testWidgets(
+    'complete profile handles 409 phone conflict on the phone field',
+    (tester) async {
+      final customerApi = CustomerApi.fromConfig(
+        baseUrl: _baseUrl,
+        createClient: () => MockClient(
+          (_) async =>
+              http.Response(jsonEncode({'error': 'no_hp already exists'}), 409),
         ),
-      ),
-    );
+      )!;
 
-    await tester.enterText(
-      find.byKey(const ValueKey('customer_no_hp')),
-      '081234567890',
-    );
-    await tester.ensureVisible(find.byKey(const ValueKey('gender_P')));
-    await tester.tap(find.byKey(const ValueKey('gender_P')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('complete_profile_submit_button')),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(),
+          home: CompleteCustomerProfilePage(
+            session: const UserSession(
+              fullName: 'Budi Santoso',
+              email: _customerEmail,
+              phone: '',
+              role: UserRole.pelanggan,
+              accessToken: 'jwt-token',
+            ),
+            userId: 15,
+            customerApi: customerApi,
+          ),
+        ),
+      );
 
-    expect(
-      find.text('Nomor HP ini sudah digunakan pelanggan lain.'),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('complete_profile_error_banner')),
-      findsOneWidget,
-    );
-  });
+      await tester.enterText(
+        find.byKey(const ValueKey('customer_no_hp')),
+        '081234567890',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('gender_P')));
+      await tester.tap(find.byKey(const ValueKey('gender_P')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('complete_profile_submit_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Nomor HP ini sudah digunakan pelanggan lain.'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('complete_profile_error_banner')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('complete profile handles 400 invalid request', (tester) async {
     final customerApi = CustomerApi.fromConfig(

@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../mitra/mitra_api.dart';
 import 'auth_models.dart';
 
 enum SigninStatus {
@@ -13,11 +15,7 @@ enum SigninStatus {
 }
 
 class SigninOutcome {
-  const SigninOutcome._({
-    required this.status,
-    this.session,
-    this.httpStatus,
-  });
+  const SigninOutcome._({required this.status, this.session, this.httpStatus});
 
   const SigninOutcome.success(UserSession session)
     : this._(
@@ -36,6 +34,103 @@ class SigninOutcome {
 
 class AuthApi {
   AuthApi._(this._signinEndpoint, this._createClient);
+
+  static const _storage = FlutterSecureStorage();
+  String get _mitraSessionKey => 'inklusiva.mitra.session:$_signinEndpoint';
+
+  Future<void> rememberMitraSession(UserSession session) => _storage.write(
+    key: _mitraSessionKey,
+    value: jsonEncode({
+      'email': session.email,
+      'name': session.fullName,
+      'refresh': session.refreshToken,
+      'expires': session.refreshTokenExpiresAt,
+    }),
+  );
+
+  Future<void> forgetMitraSession() => _storage.delete(key: _mitraSessionKey);
+
+  Future<UserSession?> restoreMitraSession() async {
+    final saved = await _storage.read(key: _mitraSessionKey);
+    if (saved == null) return null;
+    final data = jsonDecode(saved) as Map<String, dynamic>;
+    final session = UserSession(
+      fullName: data['name'] as String,
+      email: data['email'] as String,
+      phone: '',
+      role: UserRole.terapis,
+      refreshToken: data['refresh'] as String?,
+      refreshTokenExpiresAt: data['expires'] as String?,
+    );
+    final refreshed = await refreshMitraSession(session, force: true);
+    if (refreshed == null) await forgetMitraSession();
+    return refreshed;
+  }
+
+  Future<UserSession?> refreshMitraSession(
+    UserSession session, {
+    bool force = false,
+  }) async {
+    final accessExpiry = DateTime.tryParse(session.accessTokenExpiresAt ?? '');
+    final now = DateTime.now();
+    if (!force &&
+        (session.accessToken?.isNotEmpty ?? false) &&
+        (accessExpiry == null || accessExpiry.isAfter(now))) {
+      return session;
+    }
+    final refresh = session.refreshToken;
+    final expiry = DateTime.tryParse(session.refreshTokenExpiresAt ?? '');
+    if (refresh == null ||
+        refresh.isEmpty ||
+        (expiry != null && !expiry.isAfter(now))) {
+      return null;
+    }
+    final request =
+        http.Request(
+            'POST',
+            _signinEndpoint.replace(
+              path: _signinEndpoint.path.replaceFirst(
+                RegExp(r'/signin$'),
+                '/refresh',
+              ),
+            ),
+          )
+          ..followRedirects = false
+          ..headers['Content-Type'] = 'application/json; charset=utf-8'
+          ..body = jsonEncode({'refresh_token': refresh});
+    final client = _createClient();
+    try {
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 401) return null;
+      if (response.statusCode != 200) throw const MitraApiException(0);
+      final decoded =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      final access = data['access_token'] as String?;
+      if (access == null || access.isEmpty) throw const FormatException();
+      return session.copyWith(
+        accessToken: access,
+        refreshToken: data['refresh_token'] as String?,
+        accessTokenExpiresAt: data['access_token_expires_at'] as String?,
+        refreshTokenExpiresAt: data['refresh_token_expires_at'] as String?,
+      );
+    } finally {
+      client.close();
+    }
+  }
+
+  MitraApi get mitraApi => MitraApi(
+    _signinEndpoint.replace(
+      path: _signinEndpoint.path.replaceFirst(
+        RegExp(r'/auth/signin$'),
+        '/mitra',
+      ),
+    ),
+    _createClient,
+  );
 
   static AuthApi? fromConfig({
     required String baseUrl,
@@ -96,14 +191,11 @@ class AuthApi {
           httpStatus: status,
         );
       }
-      return SigninOutcome.failure(
-        switch (status) {
-          401 => SigninStatus.invalidCredentials,
-          400 => SigninStatus.invalidRequest,
-          _ => SigninStatus.unavailable,
-        },
-        httpStatus: status,
-      );
+      return SigninOutcome.failure(switch (status) {
+        401 => SigninStatus.invalidCredentials,
+        400 => SigninStatus.invalidRequest,
+        _ => SigninStatus.unavailable,
+      }, httpStatus: status);
     } on TimeoutException {
       return const SigninOutcome.failure(SigninStatus.unavailable);
     } on http.ClientException {
@@ -121,7 +213,9 @@ class AuthApi {
     UserRole fallbackRole,
   ) {
     final rolesRaw = data['roles'];
-    var resolvedRole = fallbackRole;
+    var resolvedRole = fallbackRole == UserRole.terapis
+        ? UserRole.pelanggan
+        : fallbackRole;
     var serverRoleLabel = fallbackRole.label;
     final roleIds = <int>[];
     if (rolesRaw is List && rolesRaw.isNotEmpty) {
@@ -141,7 +235,9 @@ class AuthApi {
         final roleLower = roleName.toLowerCase();
         final roleId = first['id_user_role'];
         if (roleName.isNotEmpty) {
-          serverRoleLabel = roleId != null ? '$roleName (ID $roleId)' : roleName;
+          serverRoleLabel = roleId != null
+              ? '$roleName (ID $roleId)'
+              : roleName;
         } else if (roleId != null) {
           serverRoleLabel = 'Role ID $roleId';
         }
@@ -166,7 +262,8 @@ class AuthApi {
     final accessToken = (data['access_token'] as String?)?.trim();
     final refreshToken = (data['refresh_token'] as String?)?.trim();
     final accessExpires = (data['access_token_expires_at'] as String?)?.trim();
-    final refreshExpires = (data['refresh_token_expires_at'] as String?)?.trim();
+    final refreshExpires = (data['refresh_token_expires_at'] as String?)
+        ?.trim();
     return UserSession(
       fullName: (fullName != null && fullName.isNotEmpty)
           ? fullName
@@ -174,6 +271,7 @@ class AuthApi {
       email: (email != null && email.isNotEmpty) ? email : fallbackEmail,
       phone: resolvedRole.demoPhone,
       role: resolvedRole,
+      userId: int.tryParse(data['id_user']?.toString() ?? ''),
       accessToken: accessToken,
       refreshToken: refreshToken,
       accessTokenExpiresAt: accessExpires,

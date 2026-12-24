@@ -66,7 +66,7 @@ class _CustomerRegistrationPageState extends State<CustomerRegistrationPage> {
     }
 
     setState(() => _submitting = true);
-    final result = await api.createAccount(
+    final result = await api.createCustomerAccount(
       fullName: _name.text.trim(),
       email: _email.text.trim(),
       password: _password.text,

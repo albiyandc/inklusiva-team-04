@@ -48,3 +48,8 @@ app.*.map.json
 pijat_netra_11_mockup/
 Spesifikasi Aplikasi Pijat Tunanetra.pdf
 inklusiva2611_Soal1.json
+*.figcraft
+images/
+uploads/
+screens/
+tailwind.config.js
