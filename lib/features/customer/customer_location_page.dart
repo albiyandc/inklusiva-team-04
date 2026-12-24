@@ -156,9 +156,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                 padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 24),
                 decoration: const BoxDecoration(
                   color: BrandColors.cream,
-                  border: Border(
-                    bottom: BorderSide(color: BrandColors.border),
-                  ),
+                  border: Border(bottom: BorderSide(color: BrandColors.border)),
                 ),
                 child: Row(
                   children: [
@@ -483,9 +481,9 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
         kIsWeb ? null : widget.locationService.openLocationSettings,
       ),
       LocationFetchStatus.permissionDenied => (
-        'Izin lokasi ditolak',
-        'Aplikasi membutuhkan izin lokasi untuk membaca titik GPS Anda. Izinkan akses lokasi lalu coba lagi.',
-        'Coba minta izin lagi',
+        'Lokasi belum tersedia',
+        'Aktifkan izin lokasi di Android, lalu coba lagi. Anda juga dapat mengisi alamat secara manual.',
+        'Coba lagi',
         _fetchGps,
       ),
       LocationFetchStatus.permissionDeniedForever => (

@@ -177,24 +177,77 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pilih mitra pijat'), findsOneWidget);
-    expect(find.text('Pesan ke Mitra contoh'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('customer_demo_book_button')),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('Akun'));
+    await tester.tap(find.byKey(const ValueKey('customer_nav_settings')));
     await tester.pumpAndSettle();
     expect(find.text('Pelanggan contoh'), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_tab_back_button')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('home_tab_back_button')));
+    await tester.tap(
+      find.byKey(const ValueKey('customer_edit_profile_button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('customer_edit_name')),
+      'Pelanggan Contoh Baru',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('customer_edit_email')),
+      'pelanggan.baru@example.id',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('customer_edit_phone')),
+      '081234567890',
+    );
+    await tester.tap(find.byKey(const ValueKey('customer_edit_gender')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laki-laki').last);
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('customer_profile_save_button')),
+      find.byType(CustomScrollView),
+      const Offset(0, -300),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('customer_profile_save_button')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pelanggan Contoh Baru'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('customer_update_location_button')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('customer_update_location_button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('customer_local_location_address')),
+      'Jalan Contoh No. 12',
+    );
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('customer_local_location_save_button')),
+      find.byType(CustomScrollView),
+      const Offset(0, -300),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('customer_local_location_save_button')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Jalan Contoh No. 12'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('customer_nav_home')));
     await tester.pumpAndSettle();
     expect(find.text('Pilih mitra pijat'), findsOneWidget);
 
-    await tester.tap(find.text('Akun'));
+    await tester.tap(find.byKey(const ValueKey('customer_nav_settings')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('logout_button')).last,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('logout_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('logout_button')).last);
+    await tester.tap(find.byKey(const ValueKey('logout_button')));
     await tester.pumpAndSettle();
     expect(find.text('Masuk'), findsWidgets);
   });

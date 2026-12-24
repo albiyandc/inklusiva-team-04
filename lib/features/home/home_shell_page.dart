@@ -5,6 +5,7 @@ import '../auth/auth_api.dart';
 import '../auth/auth_models.dart';
 import '../auth/login_page.dart';
 import '../customer/customer_api.dart';
+import '../customer/customer_home_page.dart';
 import '../customer/customer_location_page.dart';
 import '../customer/customer_models.dart';
 import '../customer/location_service.dart';
@@ -147,7 +148,15 @@ class _HomeShellPageState extends State<HomeShellPage> {
   @override
   Widget build(BuildContext context) {
     return switch (widget.session.role) {
-      UserRole.pelanggan => _buildPelangganShell(context),
+      UserRole.pelanggan =>
+        !widget.session.isDemo && widget.session.customerProfile == null
+            ? _buildPelangganShell(context)
+            : CustomerHomePage(
+                session: widget.session,
+                onLogout: _logout,
+                customerApi: widget.customerApi,
+                locationService: widget.locationService,
+              ),
       UserRole.terapis => MitraPage(
         session: widget.session,
         onLogout: _logout,

@@ -143,7 +143,7 @@ void main() {
 
   for (final (status, expectedText) in [
     (LocationFetchStatus.serviceDisabled, 'Layanan lokasi (GPS) mati'),
-    (LocationFetchStatus.permissionDenied, 'Izin lokasi ditolak'),
+    (LocationFetchStatus.permissionDenied, 'Lokasi belum tersedia'),
     (
       LocationFetchStatus.permissionDeniedForever,
       'Izin lokasi ditolak permanen',

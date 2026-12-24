@@ -18,29 +18,94 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(const MyApp(apiBaseUrl: ''));
       await tap(tester, find.byKey(const ValueKey('demo_login_button')));
+      final createdOrderIds = <String>[];
 
       for (final (schedule, address) in [
         ('Sabtu, pukul 10.00', 'Jalan Contoh No. 10'),
         ('Minggu, pukul 14.00', 'Jalan Contoh No. 11'),
       ]) {
-        await tap(tester, find.text('Pesan ke Mitra contoh'));
-        await tap(tester, find.text('Tinjau pesanan'));
-        expect(find.text('Isi jadwal contoh.'), findsOneWidget);
-        await tester.enterText(find.byType(TextFormField).first, schedule);
-        await tester.enterText(find.byType(TextFormField).last, address);
-        await tap(tester, find.text('Tinjau pesanan'));
+        await tap(
+          tester,
+          find.byKey(const ValueKey('customer_demo_book_button')),
+        );
+        await tap(
+          tester,
+          find.byKey(const ValueKey('customer_order_review_button')),
+        );
+        expect(find.text('Isi jadwal.'), findsOneWidget);
+        expect(find.text('Isi alamat layanan.'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const ValueKey('customer_order_schedule')),
+          '   ',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('customer_order_address')),
+          '   ',
+        );
+        await tap(
+          tester,
+          find.byKey(const ValueKey('customer_order_review_button')),
+        );
+        expect(find.text('Isi jadwal.'), findsOneWidget);
+        expect(find.text('Isi alamat layanan.'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const ValueKey('customer_order_schedule')),
+          schedule,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('customer_order_address')),
+          address,
+        );
+        await tap(
+          tester,
+          find.byKey(const ValueKey('customer_order_review_button')),
+        );
         expect(find.text(address), findsOneWidget);
-        await tap(tester, find.text('Kirim pesanan'));
-        expect(find.text('Pijat seluruh tubuh · Menunggu'), findsWidgets);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
+        await tap(tester, find.text('Kembali'));
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const ValueKey('customer_order_schedule')),
+              )
+              .controller!
+              .text,
+          schedule,
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(const ValueKey('customer_order_address')),
+              )
+              .controller!
+              .text,
+          address,
+        );
+        await tap(
+          tester,
+          find.byKey(const ValueKey('customer_order_review_button')),
+        );
+        await tap(
+          tester,
+          find.byKey(const ValueKey('customer_order_send_button')),
+        );
+        expect(find.text('Pesanan terkirim'), findsOneWidget);
+        expect(find.textContaining('Menunggu'), findsOneWidget);
+        final savedOrder = DemoOrderStore.shared
+            .forCustomer(DemoOrderStore.demoCustomer)
+            .first;
+        expect(savedOrder.schedule, schedule);
+        expect(savedOrder.address, address);
+        createdOrderIds.add(savedOrder.id);
+        await tap(tester, find.text('Kembali'));
       }
 
+      await tap(tester, find.byKey(const ValueKey('customer_nav_settings')));
       await tap(tester, find.byKey(const ValueKey('logout_button')));
       await tap(tester, find.byKey(const ValueKey('demo_mitra_login_button')));
       expect(find.text('Beranda Mitra'), findsOneWidget);
       await tap(tester, find.text('Buka pesanan masuk'));
       await tap(tester, find.text('Sabtu, pukul 10.00'));
+      expect(find.text(createdOrderIds.first), findsOneWidget);
       expect(find.text('Jalan Contoh No. 10'), findsOneWidget);
       await tap(tester, find.text('Terima pesanan'));
       expect(find.text('Diterima'), findsOneWidget);
@@ -65,11 +130,12 @@ void main() {
       await tap(tester, find.text('Pengaturan'));
       await tap(tester, find.text('Keluar'));
       await tap(tester, find.byKey(const ValueKey('demo_login_button')));
-      await tap(tester, find.text('Buka pesanan demo'));
-      expect(find.text('Pijat seluruh tubuh · Selesai'), findsOneWidget);
-      expect(find.text('Pijat seluruh tubuh · Ditolak'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('customer_nav_history')));
+      expect(find.textContaining(createdOrderIds.first), findsOneWidget);
+      expect(find.textContaining(createdOrderIds.last), findsOneWidget);
+      expect(find.text('Selesai'), findsOneWidget);
+      expect(find.text('Ditolak'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('customer_nav_settings')));
       await tap(tester, find.byKey(const ValueKey('logout_button')));
       await tap(tester, find.byKey(const ValueKey('demo_mitra_login_button')));
 
