@@ -359,7 +359,10 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
               )
             else ...[
               Semantics(
+                key: const ValueKey('customer_order_status'),
+                label: _statusDescription(order.status),
                 liveRegion: true,
+                excludeSemantics: true,
                 child: Text(
                   _statusDescription(order.status),
                   style: Theme.of(context).textTheme.bodyLarge,
