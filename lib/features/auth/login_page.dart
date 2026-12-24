@@ -413,22 +413,34 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     Text('Peran akses', style: theme.textTheme.labelLarge),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
+                    Row(
+                      key: const ValueKey('login_role_choices'),
                       children: [
-                        for (final role in UserRole.values)
-                          ChoiceChip(
-                            key: ValueKey('role_${role.name}'),
-                            label: Text(role.label),
-                            selected: role == _selectedRole,
-                            onSelected: _submitting
-                                ? null
-                                : (_) => setState(() {
-                                    _selectedRole = role;
-                                    _errorMessage = null;
-                                  }),
+                        for (final (index, role) in [
+                          UserRole.pelanggan,
+                          UserRole.terapis,
+                        ].indexed) ...[
+                          if (index > 0) const SizedBox(width: 8),
+                          Expanded(
+                            child: ChoiceChip(
+                              key: ValueKey('role_${role.name}'),
+                              label: SizedBox(
+                                width: double.infinity,
+                                child: Text(
+                                  role.label,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                              selected: role == _selectedRole,
+                              onSelected: _submitting
+                                  ? null
+                                  : (_) => setState(() {
+                                      _selectedRole = role;
+                                      _errorMessage = null;
+                                    }),
+                            ),
                           ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -600,6 +612,14 @@ class _LoginPageState extends State<LoginPage> {
             key: const ValueKey('demo_login_button'),
             onPressed: _submitting ? null : () => _enterDemo(_selectedRole),
             child: Text('Gunakan data contoh (${_selectedRole.label})'),
+          ),
+        ],
+        if (_screen == _AccessScreen.login) ...[
+          const SizedBox(height: 4),
+          TextButton(
+            key: const ValueKey('login_register_button'),
+            onPressed: _submitting ? null : () => _show(_AccessScreen.register),
+            child: const Text('Belum punya akun? Buat akun'),
           ),
         ],
       ],

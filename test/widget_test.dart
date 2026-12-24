@@ -37,6 +37,35 @@ void main() {
     (tester) async {
       await tester.pumpWidget(const MyApp());
       expect(find.text('Masuk'), findsWidgets);
+      expect(find.byKey(const ValueKey('role_pelanggan')), findsOneWidget);
+      expect(find.byKey(const ValueKey('role_terapis')), findsOneWidget);
+      expect(find.byKey(const ValueKey('role_pengelola')), findsNothing);
+      final customerRoleSize = tester.getSize(
+        find.byKey(const ValueKey('role_pelanggan')),
+      );
+      final mitraRoleSize = tester.getSize(
+        find.byKey(const ValueKey('role_terapis')),
+      );
+      final roleRowSize = tester.getSize(
+        find.byKey(const ValueKey('login_role_choices')),
+      );
+      expect(customerRoleSize.width, closeTo(mitraRoleSize.width, 1));
+      expect(
+        customerRoleSize.width + mitraRoleSize.width + 8,
+        closeTo(roleRowSize.width, 1),
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('login_register_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login_register_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar sebagai pelanggan'), findsOneWidget);
+      expect(find.text('Daftar sebagai mitra'), findsOneWidget);
+      await tapText(tester, 'Kembali');
+      await tapText(tester, 'Masuk');
+
       await tapText(tester, 'Kembali');
       await tapText(tester, 'Buat akun');
       expect(find.text('Daftar sebagai mitra'), findsOneWidget);
