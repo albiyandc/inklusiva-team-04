@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../customer/customer_api.dart';
 import '../customer/customer_check_page.dart';
@@ -8,6 +9,7 @@ import '../partner_registration/partner_registration_page.dart';
 import '../mitra/mitra_surface_page.dart';
 import '../mitra/mitra_theme.dart';
 import '../partner_registration/signup_api.dart';
+import '../partner_registration/signup_progress.dart';
 import 'auth_api.dart';
 import 'auth_models.dart';
 
@@ -257,19 +259,25 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 19),
                 _header(context),
                 const SizedBox(height: 13),
-                const SizedBox(
-                  height: 4,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color(0xFFCFE1DC),
-                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                if (_screen == _AccessScreen.register)
+                  const SignupProgress(1)
+                else
+                  const SizedBox(
+                    height: 4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Color(0xFFCFE1DC),
+                        borderRadius: BorderRadius.all(Radius.circular(2)),
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 27),
                 Text(
                   switch (_screen) {
-                    _AccessScreen.login => 'Akun Inklusiva',
+                    _AccessScreen.login =>
+                      widget.customerApi?.localRoot != null
+                          ? 'Akun Inklusiva · Server lokal'
+                          : 'Akun Inklusiva',
                     _AccessScreen.welcome => 'Layanan pijat',
                     _AccessScreen.register => 'Daftar · Langkah 1 dari 4',
                   },
@@ -339,7 +347,11 @@ class _LoginPageState extends State<LoginPage> {
       key: const ValueKey('login_back_button'),
       onPressed: _submitting ? null : _back,
       style: mitraPill(mitraTonal, mitraInk, height: 44),
-      icon: const Icon(Icons.arrow_back_rounded, size: 18, color: mitraTeal),
+      icon: const Icon(
+        PhosphorIconsRegular.arrowLeft,
+        size: 18,
+        color: mitraTeal,
+      ),
       label: const Text('Kembali'),
     );
     if (MediaQuery.textScalerOf(context).scale(18) > 24) {
@@ -483,8 +495,8 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                           icon: Icon(
                             _hidePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                                ? PhosphorIconsRegular.eye
+                                : PhosphorIconsRegular.eyeSlash,
                           ),
                         ),
                       ),

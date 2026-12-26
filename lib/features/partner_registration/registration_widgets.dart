@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../app_theme.dart';
 
@@ -40,7 +41,11 @@ class RegistrationProgress extends StatelessWidget {
                 ),
         ),
         child: complete
-            ? const Icon(Icons.check, size: 16, color: BrandColors.green)
+            ? const Icon(
+                PhosphorIconsRegular.check,
+                size: 16,
+                color: BrandColors.green,
+              )
             : Text(
                 '${index + 1}',
                 style: TextStyle(

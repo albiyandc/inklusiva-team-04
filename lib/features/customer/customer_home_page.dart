@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../auth/auth_models.dart';
+import '../account_settings.dart';
+import '../account_navigation.dart';
 import '../demo_orders/demo_order_store.dart';
+import '../local_backend.dart';
 import '../mitra/mitra_surface_page.dart';
 import '../mitra/mitra_theme.dart';
+import '../mitra/motion/mitra_motion.dart';
+import '../shared/service_catalog.dart';
 import 'customer_api.dart';
 import 'customer_location_page.dart';
 import 'customer_models.dart';
@@ -42,9 +48,16 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   List<MitraSummary> _mitraList = const [];
 
   bool get _isDemo => widget.session.isDemo;
-  DemoOrderStore get _store => widget.orderStore ?? DemoOrderStore.shared;
+  late final _local = LocalBackend.forSession(
+    widget.customerApi,
+    widget.session,
+  );
+  late final _store =
+      widget.orderStore ?? _local?.orders ?? DemoOrderStore.shared;
   String get _customerAccount => _isDemo
       ? DemoOrderStore.demoCustomer
+      : _local != null
+      ? 'pelanggan:${widget.session.userId}'
       : 'pelanggan:${widget.session.email.trim().toLowerCase()}';
 
   @override
@@ -144,8 +157,11 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         );
     final updated = await Navigator.of(context).push<CustomerProfile>(
       MaterialPageRoute<CustomerProfile>(
-        builder: (_) =>
-            CustomerProfileEditPage(profile: current, demo: _isDemo),
+        builder: (_) => CustomerProfileEditPage(
+          profile: current,
+          demo: _isDemo,
+          backend: _local,
+        ),
       ),
     );
     if (!mounted || updated == null) return;
@@ -154,22 +170,33 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       _demoAddress = updated.alamatDomisili;
     });
     _notice(
-      _isDemo
+      _local != null
+          ? 'Profil tersimpan di server lokal.'
+          : _isDemo
           ? 'Profil contoh diperbarui di perangkat ini.'
           : 'Perubahan profil hanya berlaku selama sesi ini. API belum menyediakan penyimpanan edit profil.',
     );
   }
 
-  void _openOrder({required String mitra, required String name}) {
+  void _openOrder({
+    required String mitra,
+    required String name,
+    List<ServiceOption> services = defaultServiceOptions,
+    String photoUrl = '',
+  }) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CustomerOrderFlowPage(
           customer: _customerAccount,
           mitra: mitra,
           mitraName: name,
+          services: services,
+          mitraPhotoUrl: photoUrl,
           initialAddress: _profile?.alamatDomisili.isNotEmpty == true
               ? _profile!.alamatDomisili
               : _demoAddress,
+          initialLatitude: _profile?.latitude ?? '',
+          initialLongitude: _profile?.longitude ?? '',
           store: _store,
         ),
       ),
@@ -185,65 +212,54 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   @override
   Widget build(BuildContext context) => Theme(
     data: mitraTheme(),
-    child: Scaffold(
-      backgroundColor: mitraSurface,
-      appBar: AppBar(
-        title: const Text(
-          'INKLUSIVA',
-          style: TextStyle(
-            color: mitraTealDark,
-            fontFamily: 'Plus Jakarta Sans',
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .5,
-          ),
-        ),
+    child: Builder(
+      builder: (context) => Scaffold(
         backgroundColor: mitraSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-              child: switch (_tabIndex) {
-                0 => _homeContent(context),
-                1 => _historyContent(context),
-                _ => _accountContent(context),
-              },
+        appBar: _tabIndex == 2
+            ? SettingsHeader(onBack: () => setState(() => _tabIndex = 0))
+            : AppBar(
+                title: const Text(
+                  'INKLUSIVA',
+                  style: TextStyle(
+                    color: mitraTealDark,
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: .5,
+                  ),
+                ),
+                backgroundColor: mitraSurface,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+              ),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: SurfaceReveal(
+                key: ValueKey(_tabIndex),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                  child: switch (_tabIndex) {
+                    0 => _homeContent(context),
+                    1 => _historyContent(context),
+                    _ => _accountContent(context),
+                  },
+                ),
+              ),
             ),
           ),
         ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (index) => setState(() => _tabIndex = index),
-        destinations: const [
-          NavigationDestination(
-            key: ValueKey('customer_nav_home'),
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            key: ValueKey('customer_nav_history'),
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Riwayat',
-          ),
-          NavigationDestination(
-            key: ValueKey('customer_nav_settings'),
-            icon: Icon(Icons.account_circle_outlined),
-            selectedIcon: Icon(Icons.account_circle_rounded),
-            label: 'Pengaturan',
-          ),
-        ],
+        bottomNavigationBar: AccountNavigation(
+          role: 'customer',
+          selectedIndex: _tabIndex,
+          onSelect: (index) => setState(() => _tabIndex = index),
+        ),
       ),
     ),
   );
@@ -292,7 +308,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                 OutlinedButton.icon(
                   key: const ValueKey('set_location_button'),
                   onPressed: _openLocation,
-                  icon: const Icon(Icons.location_on_outlined),
+                  icon: const Icon(PhosphorIconsRegular.mapPin),
                   label: const Text('Perbarui lokasi'),
                 ),
               ],
@@ -305,7 +321,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, color: mitraTealDark),
+                Icon(PhosphorIconsRegular.info, color: mitraTealDark),
                 SizedBox(width: 10),
                 Expanded(child: Text('Mode demo · Data pesanan contoh')),
               ],
@@ -314,33 +330,56 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         ],
         const SizedBox(height: 20),
         if (_isDemo) _demoMitraCard(context) else _apiMitraList(context),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () => setState(() => _tabIndex = 1),
-          icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text('Riwayat pesanan'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => setState(() => _tabIndex = 2),
-          icon: const Icon(Icons.settings_outlined),
-          label: const Text('Pengaturan'),
-        ),
       ],
     );
   }
 
-  Widget _demoMitraCard(BuildContext context) => CustomerPanel(
-    color: Colors.white,
+  Widget _demoMitraCard(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFC4D5D1), width: 1),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Mitra contoh', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
-        Text('Mitra Demo', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 4),
-        const Text('Pijat di alamat pelanggan'),
-        const SizedBox(height: 16),
+        Row(
+          children: [
+            const MitraAvatar(name: 'Mitra Demo', size: 56, verified: true),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Mitra contoh',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: mitraTeal),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Mitra Demo',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Mulai ${formatRupiah(defaultServiceOptions.first.price)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: mitraTealDark,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        const Text('Pijat di alamat pelanggan · 3 pilihan layanan'),
+        const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,
           child: FilledButton(
@@ -348,7 +387,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
             onPressed: () =>
                 _openOrder(mitra: DemoOrderStore.demoMitra, name: 'Mitra Demo'),
             style: mitraPill(mitraTeal, Colors.white),
-            child: const Text('Pesan'),
+            child: const Text('Pilih & pesan'),
           ),
         ),
       ],
@@ -420,23 +459,137 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       children: [
         for (final mitra in _mitraList)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: CustomerPanel(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFC4D5D1),
+                  width: 1,
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    mitra.namaLengkap,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MitraAvatar(
+                        name: mitra.namaLengkap,
+                        photoUrl: mitra.fotoUrl,
+                        size: 56,
+                        verified: true,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              mitra.namaLengkap,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: mitra.isAvailable
+                                        ? mitraMint
+                                        : const Color(0xFFFFDAD6),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    mitra.statusKetersediaan,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: mitra.isAvailable
+                                          ? mitraTealDark
+                                          : const Color(0xFF410002),
+                                    ),
+                                  ),
+                                ),
+                                if (mitra.ratingRataRata > 0)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        PhosphorIconsFill.star,
+                                        size: 13,
+                                        color: Color(0xFFD97706),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        mitra.ratingRataRata.toStringAsFixed(1),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Mulai ${_formatTarif(mitra.tarifPerJam)}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: mitraTealDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  Text('Rating ${mitra.ratingRataRata.toStringAsFixed(1)}'),
-                  Text(_formatTarif(mitra.tarifPerJam)),
                   if (mitra.bio.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(mitra.bio),
+                    const SizedBox(height: 10),
+                    Text(
+                      mitra.bio,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: mitraMuted),
+                    ),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final service in mitra.services.take(3))
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: mitraPanel,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${service.name} · ${service.durationMinutes} mnt',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: mitraInk,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   if (mitra.id > 0)
                     SizedBox(
                       width: double.infinity,
@@ -444,9 +597,15 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                         onPressed: () => _openOrder(
                           mitra: 'mitra:${mitra.id}',
                           name: mitra.namaLengkap,
+                          services: mitra.services,
+                          photoUrl: mitra.fotoUrl,
                         ),
                         style: mitraPill(mitraTeal, Colors.white),
-                        child: const Text('Pesan'),
+                        child: Text(
+                          mitra.isAvailable
+                              ? 'Pilih & pesan'
+                              : 'Lihat layanan (tutup sementara)',
+                        ),
                       ),
                     )
                   else
@@ -478,83 +637,21 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
   Widget _accountContent(BuildContext context) {
     final profile = _profile;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const MitraTitle('Pengaturan'),
-        const SizedBox(height: 4),
-        Text(
-          _isDemo ? 'Akun contoh' : 'Akun Pelanggan',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: mitraMuted),
-        ),
-        const SizedBox(height: 16),
-        CustomerPanel(
-          color: mitraPanel,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                profile?.namaLengkap ?? widget.session.fullName,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              Text(profile?.email ?? widget.session.email),
-              const SizedBox(height: 12),
-              CustomerSummaryRow(
-                label: 'Nomor HP',
-                value: profile?.noHp.isNotEmpty == true
-                    ? profile!.noHp
-                    : widget.session.phone,
-              ),
-              CustomerSummaryRow(
-                label: 'Alamat layanan',
-                value: profile?.alamatDomisili.isNotEmpty == true
-                    ? profile!.alamatDomisili
-                    : (_demoAddress.isNotEmpty ? _demoAddress : 'Belum diatur'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          key: const ValueKey('customer_edit_profile_button'),
-          onPressed: _editProfile,
-          style: _accountButtonStyle(),
-          icon: const Icon(Icons.person_outline, color: mitraTeal),
-          label: const Text('Edit profil'),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          key: const ValueKey('customer_update_location_button'),
-          onPressed: _openLocation,
-          style: _accountButtonStyle(),
-          icon: const Icon(Icons.location_on_outlined, color: mitraTeal),
-          label: const Text('Perbarui lokasi'),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          key: const ValueKey('logout_button'),
-          onPressed: widget.onLogout,
-          style: _accountButtonStyle(
-            background: const Color(0xFFFFDAD6),
-            foreground: const Color(0xFF410002),
-          ),
-          child: const Text('Keluar'),
-        ),
-      ],
+    return AccountSettings(
+      role: _isDemo ? 'Akun contoh' : 'Akun Pelanggan',
+      name: profile?.namaLengkap ?? widget.session.fullName,
+      email: profile?.email ?? widget.session.email,
+      phone: profile?.noHp.isNotEmpty == true
+          ? profile!.noHp
+          : widget.session.phone,
+      address: profile?.alamatDomisili.isNotEmpty == true
+          ? profile!.alamatDomisili
+          : (_demoAddress.isNotEmpty ? _demoAddress : 'Belum diatur'),
+      edit: _editProfile,
+      location: _openLocation,
+      logout: widget.onLogout,
     );
   }
-
-  ButtonStyle _accountButtonStyle({
-    Color background = Colors.white,
-    Color foreground = mitraInk,
-  }) => mitraPill(background, foreground).copyWith(
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ),
-  );
 
   String _formatTarif(double amount) {
     if (amount <= 0) return 'Tarif belum diatur';

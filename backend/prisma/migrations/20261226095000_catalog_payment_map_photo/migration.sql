@@ -1,0 +1,15 @@
+-- AlterTable
+ALTER TABLE "Profile" ADD COLUMN "foto_url" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Profile" ADD COLUMN "tarif_per_jam" INTEGER NOT NULL DEFAULT 75000;
+ALTER TABLE "Profile" ADD COLUMN "status_ketersediaan" TEXT NOT NULL DEFAULT 'Tersedia';
+ALTER TABLE "Profile" ADD COLUMN "layanan_json" TEXT NOT NULL DEFAULT '';
+
+-- AlterTable
+ALTER TABLE "Booking" ADD COLUMN "serviceName" TEXT NOT NULL DEFAULT 'Pijat seluruh tubuh';
+ALTER TABLE "Booking" ADD COLUMN "durationMinutes" INTEGER NOT NULL DEFAULT 60;
+ALTER TABLE "Booking" ADD COLUMN "price" INTEGER NOT NULL DEFAULT 75000;
+ALTER TABLE "Booking" ADD COLUMN "paymentMethod" TEXT NOT NULL DEFAULT 'Tunai di tempat';
+ALTER TABLE "Booking" ADD COLUMN "paymentStatus" TEXT NOT NULL DEFAULT 'Belum bayar';
+ALTER TABLE "Booking" ADD COLUMN "notes" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Booking" ADD COLUMN "latitude" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Booking" ADD COLUMN "longitude" TEXT NOT NULL DEFAULT '';

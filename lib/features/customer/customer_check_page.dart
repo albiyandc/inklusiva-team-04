@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../app_theme.dart';
 import '../auth/auth_api.dart';
@@ -226,7 +227,7 @@ class _CustomerCheckPageState extends State<CustomerCheckPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(
-              Icons.error_outline,
+              PhosphorIconsRegular.warningCircle,
               color: BrandColors.error,
               size: 28,
             ),

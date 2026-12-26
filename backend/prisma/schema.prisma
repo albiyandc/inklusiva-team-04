@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./local.db"
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Int
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  profile      Profile?
+  sessions     Session[]
+  purchases    Booking[] @relation("customer")
+  jobs         Booking[] @relation("mitra")
+}
+
+model Session {
+  digest  String   @id
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime
+
+  @@index([userId])
+}
+
+model Profile {
+  id_user             Int    @id
+  user                User   @relation(fields: [id_user], references: [id], onDelete: Cascade)
+  nama_lengkap        String
+  email               String
+  no_hp               String
+  jenis_kelamin       String
+  bio                 String @default("")
+  alamat_domisili     String @default("")
+  latitude            String @default("")
+  longitude           String @default("")
+  foto_url            String @default("")
+  tarif_per_jam       Int    @default(75000)
+  status_ketersediaan String @default("Tersedia")
+  layanan_json        String @default("")
+}
+
+model Booking {
+  id              String   @id @default(cuid())
+  customerId      Int
+  customer        User     @relation("customer", fields: [customerId], references: [id])
+  mitraId         Int
+  mitra           User     @relation("mitra", fields: [mitraId], references: [id])
+  address         String
+  schedule        String
+  serviceName     String   @default("Pijat seluruh tubuh")
+  durationMinutes Int      @default(60)
+  price           Int      @default(75000)
+  paymentMethod   String   @default("Tunai di tempat")
+  paymentStatus   String   @default("Belum bayar")
+  notes           String   @default("")
+  latitude        String   @default("")
+  longitude       String   @default("")
+  status          String   @default("waiting")
+  createdAt       DateTime @default(now())
+
+  @@index([customerId])
+  @@index([mitraId])
+}

@@ -122,12 +122,23 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tap(tester, find.text('Riwayat'));
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
       expect(find.text('Pijat seluruh tubuh · Selesai'), findsOneWidget);
       expect(find.text('Pijat seluruh tubuh · Ditolak'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tap(tester, find.text('Pengaturan'));
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+      await tap(tester, find.byKey(const ValueKey('mitra_nav_home')));
+      expect(find.text('Beranda Mitra'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('mitra_nav_settings')));
       await tap(tester, find.text('Keluar'));
       await tap(tester, find.byKey(const ValueKey('demo_login_button')));
       await tap(tester, find.byKey(const ValueKey('customer_nav_history')));

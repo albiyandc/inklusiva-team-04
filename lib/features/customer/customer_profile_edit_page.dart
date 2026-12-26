@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../mitra/mitra_surface_page.dart';
 import '../mitra/mitra_theme.dart';
 import 'customer_models.dart';
 import 'customer_surface_page.dart';
+import '../local_backend.dart';
 
 class CustomerProfileEditPage extends StatefulWidget {
   const CustomerProfileEditPage({
     super.key,
     required this.profile,
     required this.demo,
+    this.backend,
   });
 
   final CustomerProfile profile;
   final bool demo;
+  final LocalBackend? backend;
 
   @override
   State<CustomerProfileEditPage> createState() =>
@@ -45,7 +49,9 @@ class _CustomerProfileEditPageState extends State<CustomerProfileEditPage> {
     super.dispose();
   }
 
-  void _save() {
+  bool _saving = false;
+  String? _error;
+  Future<void> _save() async {
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_formKey.currentState!.validate()) return;
     final updated = CustomerProfile(
@@ -63,23 +69,49 @@ class _CustomerProfileEditPageState extends State<CustomerProfileEditPage> {
       totalPesananSelesai: widget.profile.totalPesananSelesai,
       statusVerifikasi: widget.profile.statusVerifikasi,
     );
-    Navigator.of(context).pop<CustomerProfile>(updated);
+    if (widget.backend != null) {
+      setState(() {
+        _saving = true;
+        _error = null;
+      });
+      try {
+        await widget.backend!.saveProfile(updated);
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _error = 'Profil gagal disimpan. Periksa koneksi dan coba lagi.';
+          });
+        }
+        return;
+      }
+    }
+    if (mounted) Navigator.of(context).pop<CustomerProfile>(updated);
   }
 
   @override
   Widget build(BuildContext context) => CustomerSurfacePage(
     title: 'Edit profil',
-    kicker: widget.demo
+    kicker: widget.backend != null
+        ? 'Profil · Server lokal'
+        : widget.demo
         ? 'Pelanggan · Mode demo'
         : 'Profil · Perubahan sesi ini',
     footer: FilledButton(
       key: const ValueKey('customer_profile_save_button'),
-      onPressed: _save,
+      onPressed: _saving ? null : _save,
       style: mitraPill(mitraTeal, Colors.white),
-      child: Text(widget.demo ? 'Simpan profil' : 'Simpan untuk sesi ini'),
+      child: Text(
+        _saving
+            ? 'Menyimpan…'
+            : widget.demo || widget.backend != null
+            ? 'Simpan profil'
+            : 'Simpan untuk sesi ini',
+      ),
     ),
     children: [
-      if (!widget.demo) ...[
+      if (_error != null) Semantics(liveRegion: true, child: Text(_error!)),
+      if (!widget.demo && widget.backend == null) ...[
         Semantics(
           liveRegion: true,
           child: const CustomerPanel(
@@ -135,6 +167,7 @@ class _CustomerProfileEditPageState extends State<CustomerProfileEditPage> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
+              icon: const Icon(PhosphorIconsRegular.caretDown),
               key: const ValueKey('customer_edit_gender'),
               initialValue: _gender,
               decoration: const InputDecoration(labelText: 'Jenis kelamin'),

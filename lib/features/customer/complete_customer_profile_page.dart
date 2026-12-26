@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../app_theme.dart';
+import '../mitra/mitra_surface_page.dart';
 import '../auth/auth_api.dart';
 import '../auth/auth_models.dart';
 import '../auth/login_page.dart';
@@ -111,7 +113,10 @@ class _CompleteCustomerProfilePageState
       alamatDomisili: _address.text.trim(),
     );
 
-    final outcome = await widget.customerApi.createCustomer(payload: payload);
+    final outcome = await widget.customerApi.createCustomer(
+      payload: payload,
+      accessToken: widget.session.accessToken,
+    );
     if (!mounted) return;
     setState(() => _submitting = false);
 
@@ -187,7 +192,7 @@ class _CompleteCustomerProfilePageState
           final textScale = MediaQuery.textScalerOf(context).scale(20) / 20;
           final headerHeight =
               (compact ? 64.0 : 72.0) + (textScale - 1).clamp(0.0, 2.0) * 40;
-          final bodyContent = _buildBody(context, compact: compact);
+          final bodyContent = _buildBody(context);
 
           return Row(
             children: [
@@ -234,7 +239,10 @@ class _CompleteCustomerProfilePageState
                                 'complete_profile_logout_button',
                               ),
                               onPressed: _submitting ? null : _logout,
-                              icon: const Icon(Icons.logout, size: 18),
+                              icon: const Icon(
+                                PhosphorIconsRegular.signOut,
+                                size: 18,
+                              ),
                               label: const Text('Keluar'),
                             ),
                           ],
@@ -286,19 +294,11 @@ class _CompleteCustomerProfilePageState
     );
   }
 
-  Widget _buildBody(BuildContext context, {required bool compact}) {
+  Widget _buildBody(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Satu langkah lagi\nsebelum memesan.',
-            style: compact
-                ? Theme.of(context).textTheme.headlineSmall
-                : Theme.of(context).textTheme.headlineMedium,
-          ),
-        ),
+        const MitraTitle('Satu langkah lagi\nsebelum memesan.'),
         const SizedBox(height: 8),
         Text(
           'Lengkapi data pelanggan berikut agar mitra dan unit pendamping dapat melayani pesanan Anda dengan tepat.',
@@ -325,7 +325,7 @@ class _CompleteCustomerProfilePageState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.error_outline,
+                    PhosphorIconsRegular.warningCircle,
                     color: BrandColors.error,
                     size: 20,
                   ),
@@ -554,8 +554,8 @@ class _CompleteCustomerProfilePageState
             children: [
               Icon(
                 selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
+                    ? PhosphorIconsRegular.radioButton
+                    : PhosphorIconsRegular.circle,
                 size: 20,
                 color: selected ? BrandColors.green : BrandColors.muted,
               ),

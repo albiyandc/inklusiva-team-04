@@ -1,6 +1,31 @@
 # pijat_netra
 
-Layar registrasi menggunakan `inklusiva2611_Soal1.json` sebagai acuan kontrak API. Secara default, aplikasi menggunakan `https://inklusiva.id/api/go` sebagai base URL.
+## Pengujian lokal
+
+Flutter Web dan Express memakai alamat yang sama di http://localhost:8083. Nilai bawaan `API_BASE_URL=/local` mengirim permintaan ke `/local/api/v1` di server ini. Jika backend mati, aplikasi tidak beralih ke server Inklusiva.
+
+Gunakan Flutter dan Node.js 24. Jalankan dari direktori proyek.
+
+```powershell
+flutter pub get
+flutter build web --no-web-resources-cdn --no-wasm-dry-run
+npm --prefix backend ci
+npm --prefix backend run setup
+npm --prefix backend start
+```
+
+Setelah instalasi cukup jalankan `npm --prefix backend start`. Ulangi build web setelah mengubah Flutter. Port 8083 harus kosong. Express hanya menerima koneksi loopback. Di T3 Code buka alamat localhost tersebut melalui **Open on this device**. Server Flutter mandiri dari `flutter run` tidak menyertakan Express.
+
+1. Daftar sebagai Mitra dan lengkapi profil agar muncul di daftar. Gunakan data uji.
+2. Di perangkat atau tab lain, daftar sebagai Pelanggan, lengkapi profil, pilih Mitra, lalu kirim pesanan. Gunakan email berbeda untuk tiap akun.
+3. Buka pesanan masuk di akun Mitra dan pilih tindakan. Di Pelanggan, gunakan **Perbarui status** atau **Muat ulang pesanan**. Tombol data contoh tetap memakai penyimpanan demo terpisah.
+4. Buka http://localhost:8083/admin dengan email `admin@inklusiva.test`. Kata sandi acak dibuat sekali saat server pertama kali berjalan. Baca secara lokal dengan `Get-Content -LiteralPath backend/.admin-password`. Jangan bagikan berkas ini atau database `backend/prisma/local.db`.
+
+Admin bisa mencari akun, melihat peran, kelengkapan profil serta jumlah pesanan, mengganti kata sandi dan menonaktifkan atau mengaktifkan akun. Reset menampilkan kata sandi pengganti sekali dan mencabut sesi pengguna. Kata sandi pengganti berlaku sampai reset berikutnya. Login memakai email pendaftaran, terpisah dari email kontak di profil. Sesi tersimpan di memori halaman dan perlu login lagi setelah refresh. Token pengguna berlaku maksimal 12 jam, admin 1 jam.
+
+Jalankan `flutter test`, `npm --prefix backend run check`, dan `npm --prefix backend test`. Tes backend menggunakan basis data sementara. ID lokal Admin, Pelanggan, dan Mitra masing-masing 1, 20, dan 30.
+
+## Server eksternal opsional
 
 Untuk memakai alamat server lain, isi `API_BASE_URL` saat menjalankan Flutter. Atur nilainya menjadi kosong untuk mode draf lokal.
 
@@ -12,10 +37,10 @@ Ganti `<host-inklusiva>` sebelum menjalankan. Gunakan HTTPS untuk server yang di
 
 ### Mitra dan pesanan demo
 
-Gunakan ID role Mitra resmi yang diberikan pengelola API. Angka `20` tercatat sebagai role Pelanggan di PRD. Pendaftaran Mitra menunggu konfigurasi tersebut.
+Untuk server eksternal, gunakan ID role Mitra resmi yang diberikan pengelola API. Angka `20` tercatat sebagai role Pelanggan di PRD. Endpoint pesanan dan edit profil lokal belum dipetakan ke API eksternal.
 
 ```powershell
-flutter run --dart-define=MITRA_ROLE_ID=<ID_MITRA_RESMI>
+flutter run '--dart-define=API_BASE_URL=https://<host-inklusiva>' '--dart-define=MITRA_ROLE_ID=<ID_MITRA_RESMI>'
 ```
 
 Untuk simulasi tanpa akun API, pilih **Masuk sebagai Pelanggan**. Pilih **Pesan ke Mitra contoh** dan kirim pesanan dengan jadwal serta alamat contoh. Keluar, lalu pilih **Masuk sebagai Mitra** pada perangkat yang sama. Pilih **Buka pesanan masuk** untuk menerima, menolak, atau menyelesaikan pesanan. Setelah kembali ke akun Pelanggan, buka **Pesanan** untuk melihat hasilnya. **Pengaturan → Reset pesanan demo** menghapus pesanan contoh yang ditujukan ke akun Mitra aktif.

@@ -77,7 +77,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('open_register_button')));
       await tester.pumpAndSettle();
       expect(find.text('Siapa nama lengkapmu?'), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.text('Kembali'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Kembali');
       expect(find.text('Masuk'), findsWidgets);
@@ -328,7 +328,11 @@ void main() {
     await tester.tap(find.text('Buat akun mitra'));
     await tester.pump();
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Membuat akun…'),
+          )
+          .onPressed,
       isNull,
     );
     expect(requests, hasLength(1));
@@ -413,6 +417,7 @@ Finder field(String key) => find.byKey(ValueKey(key));
 
 Future<void> tapText(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }

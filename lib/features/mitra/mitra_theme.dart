@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion/mitra_motion.dart';
 
 const mitraTeal = Color(0xFF006A60);
 const mitraSurface = Color(0xFFF3F7F6);
@@ -24,6 +25,33 @@ ThemeData mitraTheme() {
     height: 20 / 14,
   );
   return base.copyWith(
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        ...base.pageTransitionsTheme.builders,
+        for (final platform in TargetPlatform.values)
+          if (platform != TargetPlatform.iOS &&
+              platform != TargetPlatform.macOS)
+            platform: const SurfaceTransitions(),
+      },
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: Color(0xFFA7F3D0),
+      elevation: 0,
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: const Color(0xFFDFECE9),
+      selectedColor: const Color(0xFFA7F3D0),
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      labelStyle: label.copyWith(color: const Color(0xFF0F1716)),
+      secondaryLabelStyle: label.copyWith(color: const Color(0xFF003832)),
+      checkmarkColor: const Color(0xFF003832),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+    ),
     textTheme: base.textTheme.copyWith(
       headlineMedium: label.copyWith(
         fontSize: 28,
@@ -49,28 +77,31 @@ ThemeData mitraTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 48),
+        minimumSize: const Size(48, 56),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         textStyle: label,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        side: const BorderSide(color: mitraTeal),
         minimumSize: const Size(48, 48),
         textStyle: label,
       ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
+      helperMaxLines: 4,
       filled: true,
       fillColor: mitraPanel,
       labelStyle: label,
       floatingLabelStyle: label,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF526461)),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFC4D5D1), width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: mitraTeal, width: 2),
       ),
       errorMaxLines: 4,

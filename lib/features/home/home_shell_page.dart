@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../app_theme.dart';
 import '../auth/auth_api.dart';
@@ -12,6 +13,8 @@ import '../customer/location_service.dart';
 import '../demo_orders/demo_order_pages.dart';
 import '../demo_orders/demo_order_store.dart';
 import '../mitra/mitra_page.dart';
+import '../local_backend.dart';
+import '../mitra/motion/mitra_motion.dart';
 import '../partner_registration/signup_api.dart';
 
 class HomeShellPage extends StatefulWidget {
@@ -108,6 +111,18 @@ class _HomeShellPageState extends State<HomeShellPage> {
   }
 
   Future<void> _logout() async {
+    final local = LocalBackend.forSession(widget.customerApi, widget.session);
+    if (local != null) {
+      try {
+        await local.request('POST', 'logout');
+      } catch (_) {
+        if (mounted) {
+          _showPrototypeNotice(
+            'Server lokal tidak dapat dihubungi. Sesi di perangkat ditutup.',
+          );
+        }
+      }
+    }
     if (widget.session.role == UserRole.terapis &&
         !widget.session.isDemo &&
         (widget.session.refreshToken?.isNotEmpty ?? false)) {
@@ -183,22 +198,33 @@ class _HomeShellPageState extends State<HomeShellPage> {
         subtitle: widget.session.contextBadge,
         showLogout: canLogout,
       ),
-      body: _centeredBody(context, switch (_tabIndex) {
-        0 => _pelangganBeranda(context),
-        1 => _pelangganPesanan(context),
-        _ => _pelangganAkun(context),
-      }),
+      body: SurfaceReveal(
+        key: ValueKey(_tabIndex),
+        child: _centeredBody(context, switch (_tabIndex) {
+          0 => _pelangganBeranda(context),
+          1 => _pelangganPesanan(context),
+          _ => _pelangganAkun(context),
+        }),
+      ),
       bottomNavigationBar: _bottomNav(
         selectedIndex: _tabIndex,
         onTap: (i) => setState(() => _tabIndex = i),
         items: const [
-          _NavItem(Icons.home_outlined, Icons.home, 'Beranda'),
           _NavItem(
-            Icons.calendar_today_outlined,
-            Icons.calendar_today,
+            PhosphorIconsRegular.house,
+            PhosphorIconsFill.house,
+            'Beranda',
+          ),
+          _NavItem(
+            PhosphorIconsRegular.calendarBlank,
+            PhosphorIconsFill.calendarBlank,
             'Pesanan',
           ),
-          _NavItem(Icons.account_circle_outlined, Icons.account_circle, 'Akun'),
+          _NavItem(
+            PhosphorIconsRegular.userCircle,
+            PhosphorIconsFill.userCircle,
+            'Akun',
+          ),
         ],
       ),
     );
@@ -295,7 +321,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
-                  Icons.location_on_outlined,
+                  PhosphorIconsRegular.mapPin,
                   color: BrandColors.ink,
                 ),
               ),
@@ -309,17 +335,17 @@ class _HomeShellPageState extends State<HomeShellPage> {
           (
             'Relaksasi tubuh',
             'Pilihan durasi 60 atau 90 menit',
-            Icons.spa_outlined,
+            PhosphorIconsRegular.flowerLotus,
           ),
           (
             'Pijat refleksi',
             'Pilihan durasi 60 atau 90 menit',
-            Icons.volunteer_activism_outlined,
+            PhosphorIconsRegular.handHeart,
           ),
           (
             'Pijat punggung',
             'Pilihan durasi 60 atau 90 menit',
-            Icons.accessibility_new_outlined,
+            PhosphorIconsRegular.personArmsSpread,
           ),
         ])
           Padding(
@@ -357,7 +383,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right, color: BrandColors.muted),
+                  const Icon(
+                    PhosphorIconsRegular.caretRight,
+                    color: BrandColors.muted,
+                  ),
                 ],
               ),
             ),
@@ -423,7 +452,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
           child: FilledButton.icon(
             key: const ValueKey('set_location_button'),
             onPressed: _openCustomerLocation,
-            icon: const Icon(Icons.location_on_outlined, size: 20),
+            icon: const Icon(PhosphorIconsRegular.mapPin, size: 20),
             label: const Text('Atur Lokasi Saya'),
           ),
         ),
@@ -469,7 +498,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                 Row(
                   children: [
                     const Icon(
-                      Icons.error_outline,
+                      PhosphorIconsRegular.warningCircle,
                       color: BrandColors.error,
                       size: 20,
                     ),
@@ -516,7 +545,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(
-                            Icons.person_outline,
+                            PhosphorIconsRegular.user,
                             color: BrandColors.green,
                           ),
                         ),
@@ -698,7 +727,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   ],
                 ),
               ),
-              const Icon(Icons.location_on_outlined, color: BrandColors.green),
+              const Icon(PhosphorIconsRegular.mapPin, color: BrandColors.green),
             ],
           ),
         ),
@@ -725,7 +754,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   ],
                 ),
               ),
-              const Icon(Icons.headset_mic_outlined, color: BrandColors.green),
+              const Icon(
+                PhosphorIconsRegular.headset,
+                color: BrandColors.green,
+              ),
             ],
           ),
         ),
@@ -770,20 +802,24 @@ class _HomeShellPageState extends State<HomeShellPage> {
         selectedIndex: _tabIndex,
         onTap: (i) => setState(() => _tabIndex = i),
         items: const [
-          _NavItem(Icons.checklist_outlined, Icons.checklist, 'Pesanan'),
           _NavItem(
-            Icons.directions_car_outlined,
-            Icons.directions_car,
+            PhosphorIconsRegular.listChecks,
+            PhosphorIconsFill.listChecks,
+            'Pesanan',
+          ),
+          _NavItem(
+            PhosphorIconsRegular.car,
+            PhosphorIconsFill.car,
             'Penugasan',
           ),
           _NavItem(
-            Icons.verified_user_outlined,
-            Icons.verified_user,
+            PhosphorIconsRegular.shieldCheck,
+            PhosphorIconsFill.shieldCheck,
             'Verifikasi',
           ),
           _NavItem(
-            Icons.account_balance_wallet_outlined,
-            Icons.account_balance_wallet,
+            PhosphorIconsRegular.wallet,
+            PhosphorIconsFill.wallet,
             'Keuangan',
           ),
         ],
@@ -819,7 +855,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: BrandColors.muted),
+              Icon(PhosphorIconsRegular.caretRight, color: BrandColors.muted),
             ],
           ),
         ),
@@ -843,7 +879,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: BrandColors.muted),
+              Icon(PhosphorIconsRegular.caretRight, color: BrandColors.muted),
             ],
           ),
         ),
@@ -959,7 +995,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
           ),
           child: const Row(
             children: [
-              Icon(Icons.schedule, color: BrandColors.ink, size: 20),
+              Icon(
+                PhosphorIconsRegular.clock,
+                color: BrandColors.ink,
+                size: 20,
+              ),
               SizedBox(width: 8),
               Text(
                 'Perlu diperiksa',
@@ -1040,7 +1080,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.info_outline, color: BrandColors.ink, size: 20),
+              const Icon(
+                PhosphorIconsRegular.info,
+                color: BrandColors.ink,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -1075,7 +1119,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Icon(
-                Icons.verified_outlined,
+                PhosphorIconsRegular.sealCheck,
                 color: BrandColors.green,
                 size: 20,
               ),
@@ -1160,7 +1204,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
               key: const ValueKey('home_tab_back_button'),
               tooltip: 'Kembali ke beranda',
               onPressed: () => setState(() => _tabIndex = 0),
-              icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+              icon: const Icon(PhosphorIconsRegular.arrowLeft, size: 20),
             )
           : null,
       shape: const Border(bottom: BorderSide(color: BrandColors.border)),
@@ -1184,7 +1228,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
               ? TextButton.icon(
                   key: const ValueKey('logout_button'),
                   onPressed: _logout,
-                  icon: const Icon(Icons.logout, size: 18),
+                  icon: const Icon(PhosphorIconsRegular.signOut, size: 18),
                   label: const Text('Keluar'),
                 )
               : const Text(
@@ -1258,7 +1302,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       child: Row(
         children: [
           const Icon(
-            Icons.verified_user_outlined,
+            PhosphorIconsRegular.shieldCheck,
             color: BrandColors.green,
             size: 20,
           ),

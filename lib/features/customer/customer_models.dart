@@ -1,3 +1,5 @@
+import '../shared/service_catalog.dart';
+
 class CustomerProfile {
   const CustomerProfile({
     required this.id,
@@ -138,18 +140,40 @@ class MitraSummary {
     required this.namaLengkap,
     required this.ratingRataRata,
     required this.tarifPerJam,
-    this.statusKetersediaan = '',
+    this.statusKetersediaan = 'Tersedia',
     this.bio = '',
+    this.fotoUrl = '',
+    this.alamatDomisili = '',
+    this.latitude = '',
+    this.longitude = '',
+    this.services = defaultServiceOptions,
   });
 
   factory MitraSummary.fromJson(Map<String, dynamic> json) {
+    final rawServices = json['layanan'];
+    final parsedServices = rawServices is List && rawServices.isNotEmpty
+        ? rawServices
+              .whereType<Map<String, dynamic>>()
+              .map(ServiceOption.fromJson)
+              .toList()
+        : defaultServiceOptions;
+    final rawTarif = _asDouble(json['tarif_per_jam']);
     return MitraSummary(
       id: _asInt(json['id']),
       namaLengkap: _asString(json['nama_lengkap']),
       ratingRataRata: _asDouble(json['rating_rata_rata']),
-      tarifPerJam: _asDouble(json['tarif_per_jam']),
-      statusKetersediaan: _asString(json['status_ketersediaan']),
+      tarifPerJam: rawTarif > 0
+          ? rawTarif
+          : (parsedServices.firstOrNull?.price ?? 75000).toDouble(),
+      statusKetersediaan: _asString(json['status_ketersediaan']).isNotEmpty
+          ? _asString(json['status_ketersediaan'])
+          : 'Tersedia',
       bio: _asString(json['bio']),
+      fotoUrl: _asString(json['foto_url']),
+      alamatDomisili: _asString(json['alamat_domisili']),
+      latitude: _asString(json['latitude']),
+      longitude: _asString(json['longitude']),
+      services: parsedServices,
     );
   }
 
@@ -159,6 +183,13 @@ class MitraSummary {
   final double tarifPerJam;
   final String statusKetersediaan;
   final String bio;
+  final String fotoUrl;
+  final String alamatDomisili;
+  final String latitude;
+  final String longitude;
+  final List<ServiceOption> services;
+
+  bool get isAvailable => statusKetersediaan != 'Tutup sementara';
 }
 
 int _asInt(Object? value) {

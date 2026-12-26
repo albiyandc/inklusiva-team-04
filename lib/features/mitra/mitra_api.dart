@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../shared/service_catalog.dart';
+
 class MitraProfile {
   const MitraProfile({
     required this.id,
@@ -13,18 +15,40 @@ class MitraProfile {
     this.bio = '',
     this.address = '',
     this.verification = '',
+    this.photoUrl = '',
+    this.availability = 'Tersedia',
+    this.latitude = '',
+    this.longitude = '',
+    this.services = defaultServiceOptions,
   });
 
-  factory MitraProfile.fromJson(Map<String, dynamic> json) => MitraProfile(
-    id: int.parse(json['id'].toString()),
-    name: json['nama_lengkap'] as String? ?? '',
-    email: json['email'] as String? ?? '',
-    phone: json['no_hp'] as String? ?? '',
-    gender: json['jenis_kelamin'] as String? ?? '',
-    bio: json['bio'] as String? ?? '',
-    address: json['alamat_domisili'] as String? ?? '',
-    verification: json['status_verifikasi'] as String? ?? '',
-  );
+  factory MitraProfile.fromJson(Map<String, dynamic> json) {
+    final rawServices = json['layanan'];
+    final services = rawServices is List && rawServices.isNotEmpty
+        ? rawServices
+              .whereType<Map<String, dynamic>>()
+              .map(ServiceOption.fromJson)
+              .toList()
+        : defaultServiceOptions;
+    return MitraProfile(
+      id: int.parse(json['id'].toString()),
+      name: json['nama_lengkap'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      phone: json['no_hp'] as String? ?? '',
+      gender: json['jenis_kelamin'] as String? ?? '',
+      bio: json['bio'] as String? ?? '',
+      address: json['alamat_domisili'] as String? ?? '',
+      verification: json['status_verifikasi'] as String? ?? '',
+      photoUrl: json['foto_url'] as String? ?? '',
+      availability:
+          (json['status_ketersediaan'] as String?)?.trim().isNotEmpty == true
+          ? (json['status_ketersediaan'] as String).trim()
+          : 'Tersedia',
+      latitude: json['latitude'] as String? ?? '',
+      longitude: json['longitude'] as String? ?? '',
+      services: services,
+    );
+  }
 
   final int id;
   final String name;
@@ -34,6 +58,13 @@ class MitraProfile {
   final String bio;
   final String address;
   final String verification;
+  final String photoUrl;
+  final String availability;
+  final String latitude;
+  final String longitude;
+  final List<ServiceOption> services;
+
+  bool get isAvailable => availability != 'Tutup sementara';
 
   Map<String, Object> get fields => {
     'nama_lengkap': name,
@@ -41,6 +72,10 @@ class MitraProfile {
     'no_hp': phone,
     'jenis_kelamin': gender,
     'bio': bio,
+    'foto_url': photoUrl,
+    'status_ketersediaan': availability,
+    'tarif_per_jam': services.firstOrNull?.price ?? 75000,
+    'layanan': services.map((s) => s.toJson()).toList(),
   };
 }
 

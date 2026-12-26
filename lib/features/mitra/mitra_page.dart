@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_api.dart';
 import '../auth/auth_models.dart';
+import '../account_settings.dart';
+import '../account_navigation.dart';
+import 'motion/mitra_motion.dart';
 import '../customer/customer_api.dart';
 import '../customer/location_service.dart';
 import '../demo_orders/demo_order_pages.dart';
 import '../demo_orders/demo_order_store.dart';
+import '../local_backend.dart';
+import '../shared/service_catalog.dart';
 import 'mitra_api.dart';
 import 'mitra_profile_page.dart';
 import 'mitra_surface_page.dart';
@@ -71,6 +76,9 @@ class _MitraHomeState extends State<_MitraHome> {
   bool _loading = true;
   bool _resetting = false;
   late UserSession _session = widget.session;
+  late final _orders =
+      LocalBackend.forSession(widget.customerApi, widget.session)?.orders ??
+      DemoOrderStore.shared;
 
   bool get _local => widget.api == null || widget.session.isDemo;
   String get _account =>
@@ -235,61 +243,26 @@ class _MitraHomeState extends State<_MitraHome> {
     }
   }
 
-  void _settings() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Theme(
-          data: mitraTheme(),
-          child: Builder(
-            builder: (context) => OrderScaffold(
-              title: 'Pengaturan',
-              kicker: 'Mitra',
-              children: [
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: _editProfile,
-                  style: _settingsAction(),
-                  icon: const Icon(Icons.person_outline, color: mitraTeal),
-                  label: const Text('Edit profil'),
-                ),
-                const SizedBox(height: 4),
-                FilledButton.icon(
-                  onPressed: _location,
-                  style: _settingsAction(),
-                  icon: const Icon(
-                    Icons.location_on_outlined,
-                    color: mitraTeal,
-                  ),
-                  label: const Text('Perbarui lokasi'),
-                ),
-                const SizedBox(height: 4),
-                FilledButton(
-                  onPressed: widget.onLogout,
-                  style: _settingsAction(
-                    background: const Color(0xFFFFDAD6),
-                    foreground: const Color(0xFF410002),
-                  ),
-                  child: const Text('Keluar'),
-                ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () => _reset(context),
-                  child: const Text('Reset pesanan demo'),
-                ),
-              ],
-            ),
+  int _tabIndex = 0;
+  void _select(int index) => setState(() => _tabIndex = index);
+  void _home() => _select(0);
+
+  Widget _settings() => SafeArea(
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          child: AccountSettings(
+            role: _local ? 'Akun contoh · Mitra' : 'Akun Mitra',
+            edit: _editProfile,
+            location: _location,
+            logout: widget.onLogout,
+            reset: _local ? () => _reset(context) : null,
           ),
         ),
       ),
-    );
-  }
-
-  ButtonStyle _settingsAction({
-    Color background = Colors.white,
-    Color foreground = mitraInk,
-  }) => mitraPill(background, foreground).copyWith(
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   );
 
@@ -327,52 +300,93 @@ class _MitraHomeState extends State<_MitraHome> {
                 profile.gender.isEmpty))) {
       return _profileGate();
     }
-    return _MitraDashboard(
-      key: ValueKey(_account),
-      account: _account,
-      name: profile?.name ?? widget.session.fullName,
-      accountLabel: _local
-          ? 'Akun contoh'
-          : switch (profile?.verification) {
-              'pending' => 'Verifikasi: Menunggu',
-              'approved' || 'verified' => 'Verifikasi: Terverifikasi',
-              'rejected' => 'Verifikasi: Ditolak',
-              final String value when value.isNotEmpty => 'Verifikasi: $value',
-              _ => 'Akun Mitra',
-            },
-      showEmptyExample: _local,
-      onSettings: _settings,
+    return PopScope(
+      canPop: _tabIndex == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && _tabIndex != 0) _home();
+      },
+      child: Scaffold(
+        appBar: _tabIndex == 2 ? SettingsHeader(onBack: _home) : null,
+        body: SurfaceReveal(
+          key: ValueKey(_tabIndex),
+          child: switch (_tabIndex) {
+            1 => DemoOrderList(
+              account: _account,
+              mitra: true,
+              history: true,
+              store: _orders,
+              onBack: _home,
+            ),
+            2 => _settings(),
+            _ => _MitraDashboard(
+              key: ValueKey(_account),
+              store: _orders,
+              account: _account,
+              name: profile?.name ?? widget.session.fullName,
+              photoUrl: profile?.photoUrl ?? '',
+              availability: profile?.availability ?? 'Tersedia',
+              serviceCount: (profile?.services ?? defaultServiceOptions).length,
+              verified: profile?.verification == 'approved' ||
+                  profile?.verification == 'verified',
+              accountLabel: _local
+                  ? 'Akun contoh'
+                  : switch (profile?.verification) {
+                      'pending' => 'Verifikasi: Menunggu',
+                      'approved' || 'verified' => 'Verifikasi: Terverifikasi',
+                      'rejected' => 'Verifikasi: Ditolak',
+                      final String value when value.isNotEmpty =>
+                        'Verifikasi: $value',
+                      _ => 'Akun Mitra',
+                    },
+              showEmptyExample: _local,
+            ),
+          },
+        ),
+        bottomNavigationBar: AccountNavigation(
+          role: 'mitra',
+          selectedIndex: _tabIndex,
+          onSelect: _select,
+        ),
+      ),
     );
   }
 }
 
 class _MitraDashboard extends StatefulWidget {
   const _MitraDashboard({
+    required this.store,
     super.key,
     required this.account,
     required this.name,
     required this.accountLabel,
     required this.showEmptyExample,
-    required this.onSettings,
+    this.photoUrl = '',
+    this.availability = 'Tersedia',
+    this.serviceCount = 3,
+    this.verified = false,
   });
 
   final String account;
+  final DemoOrderStore store;
   final String name;
   final String accountLabel;
   final bool showEmptyExample;
-  final VoidCallback onSettings;
+  final String photoUrl;
+  final String availability;
+  final int serviceCount;
+  final bool verified;
 
   @override
   State<_MitraDashboard> createState() => _MitraDashboardState();
 }
 
 class _MitraDashboardState extends State<_MitraDashboard> {
-  final _store = DemoOrderStore.shared;
+  DemoOrderStore get _store => widget.store;
   late Future<void> _loading = _store.load();
 
-  void _openOrders({bool history = false}) => openOrderPage(
+  void _openOrders() => openOrderPage(
     context,
-    DemoOrderList(account: widget.account, mitra: true, history: history),
+    DemoOrderList(account: widget.account, mitra: true, store: _store),
   );
 
   @override
@@ -401,35 +415,75 @@ class _MitraDashboardState extends State<_MitraDashboard> {
             decoration: BoxDecoration(
               color: mitraMint,
               borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: mitraTeal.withValues(alpha: 0.25),
+                width: 1.2,
+              ),
             ),
             child: Row(
               children: [
-                const SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: mitraTealDark,
-                      borderRadius: BorderRadius.all(Radius.circular(12)),
-                    ),
-                    child: Icon(
-                      Icons.person_outline_rounded,
-                      size: 27,
-                      color: Colors.white,
-                    ),
-                  ),
+                MitraAvatar(
+                  name: widget.name,
+                  photoUrl: widget.photoUrl,
+                  size: 52,
+                  verified: widget.verified,
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         widget.accountLabel,
-                        style: theme.textTheme.labelMedium,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: mitraTealDark,
+                        ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 2),
                       Text(widget.name, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              widget.availability,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: mitraTealDark,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${widget.serviceCount} layanan aktif',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: mitraInk,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -464,7 +518,9 @@ class _MitraDashboardState extends State<_MitraDashboard> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Pesanan masuk demo',
+                        _store.isServer
+                            ? 'Pesanan masuk'
+                            : 'Pesanan masuk demo',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: Colors.white,
                         ),
@@ -508,34 +564,7 @@ class _MitraDashboardState extends State<_MitraDashboard> {
           ],
         ],
       ),
-      footer: DecoratedBox(
-        decoration: const ShapeDecoration(
-          color: Colors.white,
-          shape: StadiumBorder(),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(7),
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => _openOrders(history: true),
-                  style: mitraPill(mitraMint, mitraTealDark, height: 52),
-                  child: const Text('Riwayat'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton(
-                  onPressed: widget.onSettings,
-                  style: mitraPill(Colors.white, mitraMuted, height: 52),
-                  child: const Text('Pengaturan'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      footer: const SizedBox.shrink(),
     );
   }
 }

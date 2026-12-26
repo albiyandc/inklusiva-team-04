@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'app_theme.dart';
 import 'features/auth/auth_api.dart';
@@ -13,7 +14,7 @@ class MyApp extends StatelessWidget {
     super.key,
     this.apiBaseUrl = const String.fromEnvironment(
       'API_BASE_URL',
-      defaultValue: 'https://inklusiva.id/api/go',
+      defaultValue: '/local',
     ),
   });
 
@@ -21,15 +22,25 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final base = apiBaseUrl == '/local'
+        ? (kIsWeb
+              ? Uri.base.resolve('/local').toString()
+              : 'http://localhost:8083/local')
+        : apiBaseUrl;
     return MaterialApp(
       title: '$appName | Layanan dari Rekan Difabel',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: LoginPage(
-        restoreSession: true,
-        authApi: AuthApi.fromConfig(baseUrl: apiBaseUrl),
-        signupApi: SignupApi.fromConfig(baseUrl: apiBaseUrl),
-        customerApi: CustomerApi.fromConfig(baseUrl: apiBaseUrl),
+        restoreSession: apiBaseUrl != '/local',
+        authApi: AuthApi.fromConfig(baseUrl: base),
+        signupApi: SignupApi.fromConfig(
+          baseUrl: base,
+          mitraRoleId: apiBaseUrl == '/local'
+              ? 30
+              : const int.fromEnvironment('MITRA_ROLE_ID'),
+        ),
+        customerApi: CustomerApi.fromConfig(baseUrl: base),
       ),
     );
   }

@@ -171,13 +171,11 @@ class CustomerApi {
 
   final Uri _baseUri;
   final String _basePath;
+  Uri? get localRoot => _basePath == '/local' ? _endpoint('/api/v1/') : null;
   final http.Client Function() _createClient;
 
-  Uri _endpoint(String path, [Map<String, String>? queryParameters]) =>
-      _baseUri.replace(
-        path: '$_basePath$path',
-        queryParameters: queryParameters,
-      );
+  Uri _endpoint(String path, [Map<String, String>? queryParameters]) => _baseUri
+      .replace(path: '$_basePath$path', queryParameters: queryParameters);
 
   Future<UserLookupOutcome> findUserIdByEmail({
     required String email,
@@ -277,14 +275,11 @@ class CustomerApi {
           httpStatus: 200,
         );
       }
-      return CustomerLookupOutcome.failure(
-        switch (status) {
-          404 => CustomerLookupStatus.notFound,
-          401 => CustomerLookupStatus.unauthorized,
-          _ => CustomerLookupStatus.unavailable,
-        },
-        httpStatus: status,
-      );
+      return CustomerLookupOutcome.failure(switch (status) {
+        404 => CustomerLookupStatus.notFound,
+        401 => CustomerLookupStatus.unauthorized,
+        _ => CustomerLookupStatus.unavailable,
+      }, httpStatus: status);
     } on TimeoutException {
       return const CustomerLookupOutcome.failure(
         CustomerLookupStatus.unavailable,
@@ -304,11 +299,14 @@ class CustomerApi {
 
   Future<CreateCustomerOutcome> createCustomer({
     required CreateCustomerPayload payload,
+    String? accessToken,
   }) async {
     final uri = _endpoint('/api/v1/customer');
     final request = http.Request('POST', uri)
       ..followRedirects = false
       ..headers.addAll({
+        if (localRoot != null && accessToken != null)
+          'Authorization': 'Bearer $accessToken',
         'Accept': 'application/json',
         'Content-Type': 'application/json; charset=utf-8',
       })
@@ -413,15 +411,12 @@ class CustomerApi {
         return UpdateLocationOutcome.updated(profile);
       }
 
-      return UpdateLocationOutcome.failure(
-        switch (status) {
-          400 => UpdateLocationStatus.invalidRequest,
-          401 => UpdateLocationStatus.unauthorized,
-          404 => UpdateLocationStatus.notFound,
-          _ => UpdateLocationStatus.unavailable,
-        },
-        httpStatus: status,
-      );
+      return UpdateLocationOutcome.failure(switch (status) {
+        400 => UpdateLocationStatus.invalidRequest,
+        401 => UpdateLocationStatus.unauthorized,
+        404 => UpdateLocationStatus.notFound,
+        _ => UpdateLocationStatus.unavailable,
+      }, httpStatus: status);
     } on TimeoutException {
       return const UpdateLocationOutcome.failure(
         UpdateLocationStatus.unavailable,

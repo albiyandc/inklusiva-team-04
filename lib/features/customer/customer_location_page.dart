@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../app_theme.dart';
+import '../mitra/mitra_surface_page.dart';
 import '../partner_registration/registration_widgets.dart';
+import '../shared/osm_location_picker.dart';
 import 'customer_api.dart';
 import 'customer_models.dart';
 import 'location_service.dart';
@@ -144,7 +147,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
         final textScale = MediaQuery.textScalerOf(context).scale(20) / 20;
         final headerHeight =
             (compact ? 64.0 : 72.0) + (textScale - 1).clamp(0.0, 2.0) * 40;
-        final content = _buildContent(context, compact: compact);
+        final content = _buildContent(context);
 
         return Scaffold(
           appBar: PreferredSize(
@@ -160,13 +163,18 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                 ),
                 child: Row(
                   children: [
-                    IconButton(
+                    FilledButton.tonalIcon(
                       key: const ValueKey('location_back_button'),
-                      tooltip: 'Kembali',
+                      style: mitraPill(mitraTonal, mitraInk, height: 44),
+                      label: const Text('Kembali'),
                       onPressed: _submitting
                           ? null
                           : () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+                      icon: const Icon(
+                        PhosphorIconsRegular.arrowLeft,
+                        size: 18,
+                        color: BrandColors.green,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -176,7 +184,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
-                    if (textScale <= 1.3)
+                    if (textScale <= 1.3 && width >= 500)
                       const Text(
                         appName,
                         style: TextStyle(
@@ -222,27 +230,34 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
     );
   }
 
-  Widget _buildContent(BuildContext context, {required bool compact}) {
+  Widget _buildContent(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Lokasi layanan Anda',
-            style: compact
-                ? Theme.of(context).textTheme.headlineSmall
-                : Theme.of(context).textTheme.headlineMedium,
-          ),
-        ),
+        const MitraTitle('Lokasi layanan Anda'),
         const SizedBox(height: 8),
         Text(
-          'Koordinat GPS dan alamat domisili digunakan agar mitra dan unit pendamping dapat menuju tempat layanan dengan akurat.',
+          'Pilih titik di peta OpenStreetMap, ambil dari GPS, atau isi alamat domisili saja. Koordinat kini bersifat opsional.',
           style: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(color: BrandColors.muted),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+        OsmLocationPicker(
+          latitude: _latitude.text,
+          longitude: _longitude.text,
+          onSelected: (lat, lng) {
+            setState(() {
+              _latitude.text = lat;
+              _longitude.text = lng;
+              _gpsIssue = null;
+              _gpsMessage = lat.isNotEmpty
+                  ? 'Pin peta dipilih ($lat, $lng).'
+                  : null;
+            });
+          },
+        ),
+        const SizedBox(height: 14),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
@@ -258,7 +273,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.my_location_outlined,
+                    PhosphorIconsRegular.crosshair,
                     color: BrandColors.green,
                     size: 20,
                   ),
@@ -295,7 +310,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                             color: BrandColors.green,
                           ),
                         )
-                      : const Icon(Icons.gps_fixed, size: 18),
+                      : const Icon(PhosphorIconsRegular.crosshair, size: 18),
                   label: Text(
                     _fetchingGps
                         ? 'Mengambil koordinat GPS…'
@@ -325,7 +340,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.check_circle_outline,
+                    PhosphorIconsRegular.checkCircle,
                     color: BrandColors.green,
                     size: 20,
                   ),
@@ -368,7 +383,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(
-                    Icons.error_outline,
+                    PhosphorIconsRegular.warningCircle,
                     color: BrandColors.error,
                     size: 20,
                   ),
@@ -397,11 +412,12 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
           child: Column(
             children: [
               LabeledField(
-                label: 'Latitude',
+                label: 'Latitude (opsional)',
                 child: TextFormField(
                   key: const ValueKey('location_latitude'),
                   controller: _latitude,
                   enabled: !_submitting,
+                  onChanged: (_) => setState(() {}),
                   keyboardType: const TextInputType.numberWithOptions(
                     signed: true,
                     decimal: true,
@@ -421,11 +437,12 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
                 ),
               ),
               LabeledField(
-                label: 'Longitude',
+                label: 'Longitude (opsional)',
                 child: TextFormField(
                   key: const ValueKey('location_longitude'),
                   controller: _longitude,
                   enabled: !_submitting,
+                  onChanged: (_) => setState(() {}),
                   keyboardType: const TextInputType.numberWithOptions(
                     signed: true,
                     decimal: true,
@@ -518,7 +535,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(
-                  Icons.location_off_outlined,
+                  PhosphorIconsRegular.gpsSlash,
                   color: BrandColors.ink,
                   size: 20,
                 ),
@@ -574,7 +591,7 @@ class _CustomerLocationPageState extends State<CustomerLocationPage> {
     required double max,
   }) {
     final text = value?.trim() ?? '';
-    if (text.isEmpty) return 'Isi $label atau ambil dari GPS.';
+    if (text.isEmpty) return null;
     if (text.length > 20) return '$label maksimal 20 karakter.';
     final parsed = double.tryParse(text);
     if (parsed == null || parsed < min || parsed > max) {

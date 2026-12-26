@@ -25,6 +25,14 @@ class DemoOrder {
     required this.schedule,
     required this.address,
     required this.status,
+    this.serviceName = 'Pijat seluruh tubuh',
+    this.durationMinutes = 60,
+    this.price = 75000,
+    this.paymentMethod = 'Tunai di tempat',
+    this.paymentStatus = 'Belum bayar',
+    this.notes = '',
+    this.latitude = '',
+    this.longitude = '',
   });
 
   factory DemoOrder.fromJson(Map<String, dynamic> json) => DemoOrder(
@@ -35,6 +43,23 @@ class DemoOrder {
     schedule: json['schedule'] as String,
     address: json['address'] as String,
     status: DemoOrderStatus.values.byName(json['status'] as String),
+    serviceName:
+        (json['serviceName'] as String?)?.trim().isNotEmpty == true
+        ? (json['serviceName'] as String).trim()
+        : 'Pijat seluruh tubuh',
+    durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 60,
+    price: (json['price'] as num?)?.toInt() ?? 75000,
+    paymentMethod:
+        (json['paymentMethod'] as String?)?.trim().isNotEmpty == true
+        ? (json['paymentMethod'] as String).trim()
+        : 'Tunai di tempat',
+    paymentStatus:
+        (json['paymentStatus'] as String?)?.trim().isNotEmpty == true
+        ? (json['paymentStatus'] as String).trim()
+        : 'Belum bayar',
+    notes: json['notes'] as String? ?? '',
+    latitude: json['latitude'] as String? ?? '',
+    longitude: json['longitude'] as String? ?? '',
   );
 
   final String id;
@@ -44,6 +69,16 @@ class DemoOrder {
   final String schedule;
   final String address;
   final DemoOrderStatus status;
+  final String serviceName;
+  final int durationMinutes;
+  final int price;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String notes;
+  final String latitude;
+  final String longitude;
+
+  bool get hasCoordinates => latitude.isNotEmpty && longitude.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -53,6 +88,14 @@ class DemoOrder {
     'schedule': schedule,
     'address': address,
     'status': status.name,
+    'serviceName': serviceName,
+    'durationMinutes': durationMinutes,
+    'price': price,
+    'paymentMethod': paymentMethod,
+    'paymentStatus': paymentStatus,
+    'notes': notes,
+    'latitude': latitude,
+    'longitude': longitude,
   };
 
   DemoOrder withStatus(DemoOrderStatus status) => DemoOrder(
@@ -63,19 +106,47 @@ class DemoOrder {
     schedule: schedule,
     address: address,
     status: status,
+    serviceName: serviceName,
+    durationMinutes: durationMinutes,
+    price: price,
+    paymentMethod: paymentMethod,
+    paymentStatus: paymentStatus,
+    notes: notes,
+    latitude: latitude,
+    longitude: longitude,
+  );
+
+  DemoOrder withPaymentStatus(String paymentStatus) => DemoOrder(
+    id: id,
+    customer: customer,
+    mitra: mitra,
+    mitraName: mitraName,
+    schedule: schedule,
+    address: address,
+    status: status,
+    serviceName: serviceName,
+    durationMinutes: durationMinutes,
+    price: price,
+    paymentMethod: paymentMethod,
+    paymentStatus: paymentStatus,
+    notes: notes,
+    latitude: latitude,
+    longitude: longitude,
   );
 }
 
 class DemoOrderStore extends ChangeNotifier {
+  bool get isServer => false;
   DemoOrderStore({SharedPreferencesAsync? preferences})
-    : _preferences = preferences ?? SharedPreferencesAsync();
+    : _providedPreferences = preferences;
 
   static final shared = DemoOrderStore();
   static const demoCustomer = 'demo-customer';
   static const demoMitra = 'demo-mitra';
   static const _key = 'inklusiva.demo-orders.v1';
 
-  final SharedPreferencesAsync _preferences;
+  final SharedPreferencesAsync? _providedPreferences;
+  late final _preferences = _providedPreferences ?? SharedPreferencesAsync();
   Future<void> _pending = Future.value();
   List<DemoOrder>? _orders;
 
@@ -102,6 +173,13 @@ class DemoOrderStore extends ChangeNotifier {
     required String mitraName,
     required String schedule,
     required String address,
+    String serviceName = 'Pijat seluruh tubuh',
+    int durationMinutes = 60,
+    int price = 75000,
+    String paymentMethod = 'Tunai di tempat',
+    String notes = '',
+    String latitude = '',
+    String longitude = '',
   }) => _serialize(() async {
     final orders = _requireOrders();
     final id = 'DEMO-${DateTime.now().microsecondsSinceEpoch}';
@@ -114,9 +192,28 @@ class DemoOrderStore extends ChangeNotifier {
         schedule: schedule,
         address: address,
         status: DemoOrderStatus.waiting,
+        serviceName: serviceName,
+        durationMinutes: durationMinutes,
+        price: price,
+        paymentMethod: paymentMethod,
+        paymentStatus: 'Belum bayar',
+        notes: notes,
+        latitude: latitude,
+        longitude: longitude,
       ),
       ...orders,
     ]);
+  });
+
+  Future<void> markPaid(String id, String mitra) => _serialize(() async {
+    final orders = _requireOrders();
+    final index = orders.indexWhere(
+      (order) => order.id == id && order.mitra == mitra,
+    );
+    if (index < 0) throw StateError('Pesanan tidak tersedia.');
+    await _save(
+      [...orders]..[index] = orders[index].withPaymentStatus('Lunas'),
+    );
   });
 
   Future<void> transition(String id, String mitra, DemoOrderStatus status) =>

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../demo_orders/demo_order_store.dart';
 import '../mitra/mitra_surface_page.dart';
 import '../mitra/mitra_theme.dart';
+import '../mitra/motion/mitra_motion.dart';
+import '../shared/osm_location_picker.dart';
+import '../shared/service_catalog.dart';
 import 'customer_surface_page.dart';
 
 class CustomerOrderFlowPage extends StatefulWidget {
@@ -12,6 +16,10 @@ class CustomerOrderFlowPage extends StatefulWidget {
     required this.mitra,
     required this.mitraName,
     this.initialAddress = '',
+    this.initialLatitude = '',
+    this.initialLongitude = '',
+    this.services = defaultServiceOptions,
+    this.mitraPhotoUrl = '',
     this.store,
   });
 
@@ -19,6 +27,10 @@ class CustomerOrderFlowPage extends StatefulWidget {
   final String mitra;
   final String mitraName;
   final String initialAddress;
+  final String initialLatitude;
+  final String initialLongitude;
+  final List<ServiceOption> services;
+  final String mitraPhotoUrl;
   final DemoOrderStore? store;
 
   @override
@@ -29,6 +41,16 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
   final _formKey = GlobalKey<FormState>();
   late final _schedule = TextEditingController();
   late final _address = TextEditingController(text: widget.initialAddress);
+  final _notes = TextEditingController();
+  late ServiceOption _selectedService = widget.services.isNotEmpty
+      ? widget.services.first
+      : defaultServiceOptions.first;
+  String _paymentMethod = paymentMethods.first;
+  DateTime? _selectedDate;
+  String? _selectedSlot;
+  late String _latitude = widget.initialLatitude;
+  late String _longitude = widget.initialLongitude;
+  bool _showMap = false;
   bool _reviewing = false;
   bool _saving = false;
   String? _sendError;
@@ -39,7 +61,32 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
   void dispose() {
     _schedule.dispose();
     _address.dispose();
+    _notes.dispose();
     super.dispose();
+  }
+
+  void _syncSchedule() {
+    if (_selectedDate != null && _selectedSlot != null) {
+      _schedule.text =
+          '${formatIndonesianDate(_selectedDate!)}, pukul $_selectedSlot';
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? now.add(const Duration(days: 1)),
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 60)),
+      helpText: 'Pilih tanggal layanan',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedDate = picked;
+      _selectedSlot ??= timeSlots.first;
+      _syncSchedule();
+    });
   }
 
   void _reviewOrder() {
@@ -71,6 +118,13 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
         mitraName: widget.mitraName,
         schedule: _schedule.text.trim(),
         address: _address.text.trim(),
+        serviceName: _selectedService.name,
+        durationMinutes: _selectedService.durationMinutes,
+        price: _selectedService.price,
+        paymentMethod: _paymentMethod,
+        notes: _notes.text.trim(),
+        latitude: _latitude,
+        longitude: _longitude,
       );
       final created = _store
           .forCustomer(widget.customer)
@@ -99,131 +153,450 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
   }
 
   @override
-  Widget build(BuildContext context) => CustomerSurfacePage(
-    title: _reviewing ? 'Tinjau pesanan' : 'Isi detail pesanan',
-    kicker: 'Pesanan · Mode demo',
-    onBack: _reviewing
-        ? () => setState(() {
-            _reviewing = false;
-            _sendError = null;
-          })
-        : () => Navigator.maybePop(context),
-    footer: FilledButton(
-      key: ValueKey(
-        _reviewing
-            ? 'customer_order_send_button'
-            : 'customer_order_review_button',
-      ),
-      onPressed: _saving ? null : (_reviewing ? _sendOrder : _reviewOrder),
-      style: mitraPill(mitraTeal, Colors.white),
-      child: _saving
-          ? const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+  Widget build(BuildContext context) => SurfaceReveal(
+    key: ValueKey(_reviewing),
+    child: CustomerSurfacePage(
+      title: _reviewing ? 'Tinjau pesanan' : 'Isi detail pesanan',
+      kicker: _store.isServer
+          ? 'Pesanan · Server lokal'
+          : 'Pesanan · Mode demo',
+      onBack: _reviewing
+          ? () => setState(() {
+              _reviewing = false;
+              _sendError = null;
+            })
+          : () => Navigator.maybePop(context),
+      footer: FilledButton(
+        key: ValueKey(
+          _reviewing
+              ? 'customer_order_send_button'
+              : 'customer_order_review_button',
+        ),
+        onPressed: _saving ? null : (_reviewing ? _sendOrder : _reviewOrder),
+        style: mitraPill(mitraTeal, Colors.white),
+        child: _saving
+            ? const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   ),
+                  SizedBox(width: 10),
+                  Text('Mengirim pesanan…'),
+                ],
+              )
+            : Text(_reviewing ? 'Kirim pesanan' : 'Tinjau pesanan'),
+      ),
+      children: [
+        if (_reviewing) ...[
+          Text('Pastikan rincian pesanan sudah benar sebelum dikirim.'),
+          const SizedBox(height: 16),
+          CustomerPanel(
+            color: mitraPanel,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    MitraAvatar(
+                      name: widget.mitraName,
+                      photoUrl: widget.mitraPhotoUrl,
+                      size: 44,
+                      verified: true,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.mitraName,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '${_selectedService.name} · ${_selectedService.durationMinutes} mnt',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(width: 10),
-                Text('Mengirim pesanan…'),
+                const Divider(height: 24, color: Color(0xFFB8CECA)),
+                CustomerSummaryRow(
+                  label: 'Jadwal',
+                  value: _schedule.text.trim(),
+                ),
+                CustomerSummaryRow(
+                  label: 'Alamat layanan',
+                  value: _address.text.trim(),
+                ),
+                if (_latitude.isNotEmpty && _longitude.isNotEmpty)
+                  CustomerSummaryRow(
+                    label: 'Pin peta (OSM)',
+                    value: '$_latitude, $_longitude',
+                  ),
+                CustomerSummaryRow(
+                  label: 'Metode pembayaran',
+                  value: _paymentMethod,
+                ),
+                if (_notes.text.trim().isNotEmpty)
+                  CustomerSummaryRow(
+                    label: 'Catatan',
+                    value: _notes.text.trim(),
+                  ),
+                const Divider(height: 16, color: Color(0xFFB8CECA)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Total bayar',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      formatRupiah(_selectedService.price),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: mitraTealDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ],
-            )
-          : Text(_reviewing ? 'Kirim pesanan' : 'Tinjau pesanan'),
-    ),
-    children: [
-      if (_reviewing) ...[
-        Text('Pastikan rincian pesanan sudah benar sebelum dikirim.'),
-        const SizedBox(height: 16),
-        CustomerPanel(
-          color: mitraPanel,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+          ),
+          if (_sendError != null) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              liveRegion: true,
+              child: CustomerPanel(
+                color: const Color(0xFFFFDAD6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pesanan belum terkirim',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: const Color(0xFF410002),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _sendError!,
+                      style: const TextStyle(color: Color(0xFF410002)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ] else ...[
+          Row(
             children: [
-              CustomerSummaryRow(label: 'Mitra', value: widget.mitraName),
-              CustomerSummaryRow(label: 'Jadwal', value: _schedule.text.trim()),
-              CustomerSummaryRow(
-                label: 'Alamat layanan',
-                value: _address.text.trim(),
+              MitraAvatar(
+                name: widget.mitraName,
+                photoUrl: widget.mitraPhotoUrl,
+                size: 48,
+                verified: true,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.mitraName,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const Text(
+                      'Pilih layanan, jadwal, alamat, dan pembayaran.',
+                      style: TextStyle(color: mitraMuted, fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
-        if (_sendError != null) ...[
-          const SizedBox(height: 16),
-          Semantics(
-            liveRegion: true,
-            child: CustomerPanel(
-              color: const Color(0xFFFFDAD6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pesanan belum terkirim',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: const Color(0xFF410002),
+          const SizedBox(height: 18),
+          Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '1. Pilih layanan',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 8),
+                for (var i = 0; i < widget.services.length; i++)
+                  Builder(
+                    builder: (context) {
+                      final service = widget.services[i];
+                      final selected = _selectedService == service;
+                      final isFirst = i == 0;
+                      final isLast = i == widget.services.length - 1;
+                      final radius = BorderRadius.vertical(
+                        top: Radius.circular(isFirst ? 20 : 8),
+                        bottom: Radius.circular(isLast ? 20 : 8),
+                      );
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
+                        child: Semantics(
+                          button: true,
+                          selected: selected,
+                          inMutuallyExclusiveGroup: true,
+                          child: Material(
+                            color: selected
+                                ? mitraMint.withValues(alpha: 0.55)
+                                : Colors.white,
+                            borderRadius: radius,
+                            child: InkWell(
+                              borderRadius: radius,
+                              onTap: _saving
+                                  ? null
+                                  : () => setState(
+                                      () => _selectedService = service,
+                                    ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: radius,
+                                  border: selected
+                                      ? Border.all(
+                                          color: mitraTeal,
+                                          width: 1.5,
+                                        )
+                                      : null,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      selected
+                                          ? PhosphorIconsFill.checkCircle
+                                          : PhosphorIconsRegular.circle,
+                                      color: selected
+                                          ? mitraTeal
+                                          : const Color(0xFF526461),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            service.name,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.titleMedium,
+                                          ),
+                                          Text(
+                                            '${service.durationMinutes} menit',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      formatRupiah(service.price),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: mitraTealDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                const SizedBox(height: 16),
+                Text(
+                  '2. Pilih jadwal',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickDate,
+                  icon: const Icon(PhosphorIconsRegular.calendarBlank, size: 18),
+                  label: Text(
+                    _selectedDate != null
+                        ? formatIndonesianDate(_selectedDate!)
+                        : 'Pilih tanggal layanan',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final slot in timeSlots)
+                      ChoiceChip(
+                        label: Text(slot),
+                        selected: _selectedSlot == slot,
+                        selectedColor: mitraMint,
+                        onSelected: _saving
+                            ? null
+                            : (_) => setState(() {
+                                _selectedSlot = slot;
+                                _selectedDate ??= DateTime.now().add(
+                                  const Duration(days: 1),
+                                );
+                                _syncSchedule();
+                              }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  key: const ValueKey('customer_order_schedule'),
+                  controller: _schedule,
+                  enabled: !_saving,
+                  maxLength: 100,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Ringkasan jadwal',
+                    hintText: 'Contoh: Sabtu pukul 10.00',
+                  ),
+                  validator: (value) =>
+                      value?.trim().isNotEmpty == true ? null : 'Isi jadwal.',
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '3. Alamat layanan & peta',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const ValueKey('customer_order_address'),
+                  controller: _address,
+                  enabled: !_saving,
+                  maxLength: 240,
+                  minLines: 2,
+                  maxLines: 5,
+                  textInputAction: TextInputAction.newline,
+                  decoration: const InputDecoration(
+                    labelText: 'Alamat layanan',
+                    hintText: 'Nama jalan, nomor rumah, dan patokan',
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) => value?.trim().isNotEmpty == true
+                      ? null
+                      : 'Isi alamat layanan.',
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _showMap = !_showMap),
+                    icon: Icon(
+                      _showMap
+                          ? PhosphorIconsRegular.mapTrifold
+                          : PhosphorIconsRegular.mapPin,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _showMap
+                          ? 'Sembunyikan peta OpenStreetMap'
+                          : _latitude.isNotEmpty
+                          ? 'Ubah pin peta ($_latitude, $_longitude)'
+                          : 'Tandai titik di peta OpenStreetMap (opsional)',
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _sendError!,
-                    style: const TextStyle(color: Color(0xFF410002)),
+                ),
+                if (_showMap) ...[
+                  OsmLocationPicker(
+                    latitude: _latitude,
+                    longitude: _longitude,
+                    height: 210,
+                    onSelected: (lat, lng) => setState(() {
+                      _latitude = lat;
+                      _longitude = lng;
+                    }),
                   ),
+                  const SizedBox(height: 12),
                 ],
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  '4. Metode pembayaran',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final method in paymentMethods)
+                      ChoiceChip(
+                        label: Text(method),
+                        selected: _paymentMethod == method,
+                        selectedColor: mitraMint,
+                        onSelected: _saving
+                            ? null
+                            : (_) => setState(() => _paymentMethod = method),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: const ValueKey('customer_order_notes'),
+                  controller: _notes,
+                  enabled: !_saving,
+                  maxLength: 200,
+                  minLines: 2,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Catatan untuk mitra (opsional)',
+                    hintText: 'Contoh: fokus punggung, rumah pagar hitam',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: mitraPanel,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Estimasi total',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        formatRupiah(_selectedService.price),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: mitraTealDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
-      ] else ...[
-        Text(
-          'Pilih waktu layanan dan tulis alamat tempat mitra datang.',
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-        const SizedBox(height: 16),
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                key: const ValueKey('customer_order_schedule'),
-                controller: _schedule,
-                enabled: !_saving,
-                maxLength: 100,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Jadwal',
-                  hintText: 'Contoh: Sabtu pukul 10.00',
-                ),
-                validator: (value) =>
-                    value?.trim().isNotEmpty == true ? null : 'Isi jadwal.',
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const ValueKey('customer_order_address'),
-                controller: _address,
-                enabled: !_saving,
-                maxLength: 240,
-                minLines: 2,
-                maxLines: 5,
-                textInputAction: TextInputAction.newline,
-                decoration: const InputDecoration(
-                  labelText: 'Alamat layanan',
-                  hintText: 'Nama jalan, nomor rumah, dan patokan',
-                  alignLabelWithHint: true,
-                ),
-                validator: (value) => value?.trim().isNotEmpty == true
-                    ? null
-                    : 'Isi alamat layanan.',
-              ),
-            ],
-          ),
-        ),
       ],
-    ],
+    ),
   );
 }
 
@@ -273,10 +646,16 @@ class _CustomerOrderHistoryViewState extends State<CustomerOrderHistoryView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Status pesanan diperbarui saat Mitra merespons.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            if (_store.isServer)
+              OutlinedButton(
+                onPressed: _retry,
+                child: const Text('Muat ulang pesanan'),
+              )
+            else
+              Text(
+                'Status pesanan diperbarui saat Mitra merespons.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             const SizedBox(height: 16),
             for (final order in orders)
               Padding(
@@ -345,7 +724,15 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
         };
         return CustomerSurfacePage(
           title: title,
-          kicker: 'Pesanan · Mode demo',
+          footer: _store.isServer && order != null && !order.status.isFinal
+              ? OutlinedButton(
+                  onPressed: () => setState(() => _loading = _store.load()),
+                  child: const Text('Perbarui status'),
+                )
+              : null,
+          kicker: _store.isServer
+              ? 'Pesanan · Server lokal'
+              : 'Pesanan · Mode demo',
           children: [
             if (snapshot.connectionState != ConnectionState.done)
               const _OrderLoadingState()
@@ -369,11 +756,14 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Chip(
-                  label: Text('Status: ${order.status.label}'),
-                  backgroundColor: _statusColor(order.status),
+              MitraStatusTransition(
+                child: Align(
+                  key: ValueKey(order.status),
+                  alignment: Alignment.centerLeft,
+                  child: Chip(
+                    label: Text('Status: ${order.status.label}'),
+                    backgroundColor: _statusColor(order.status),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -384,11 +774,31 @@ class _CustomerOrderDetailPageState extends State<CustomerOrderDetailPage> {
                   children: [
                     CustomerSummaryRow(label: 'ID pesanan', value: order.id),
                     CustomerSummaryRow(label: 'Mitra', value: order.mitraName),
+                    CustomerSummaryRow(
+                      label: 'Layanan',
+                      value:
+                          '${order.serviceName} · ${order.durationMinutes} menit',
+                    ),
+                    CustomerSummaryRow(
+                      label: 'Total harga',
+                      value: formatRupiah(order.price),
+                    ),
+                    CustomerSummaryRow(
+                      label: 'Pembayaran',
+                      value: '${order.paymentMethod} (${order.paymentStatus})',
+                    ),
                     CustomerSummaryRow(label: 'Jadwal', value: order.schedule),
                     CustomerSummaryRow(
                       label: 'Alamat layanan',
                       value: order.address,
                     ),
+                    if (order.hasCoordinates)
+                      CustomerSummaryRow(
+                        label: 'Pin peta (OSM)',
+                        value: '${order.latitude}, ${order.longitude}',
+                      ),
+                    if (order.notes.isNotEmpty)
+                      CustomerSummaryRow(label: 'Catatan', value: order.notes),
                   ],
                 ),
               ),
@@ -411,44 +821,135 @@ class _CustomerOrderTile extends StatelessWidget {
     button: true,
     label:
         'Pesanan ${order.id}, status ${order.status.label}, ${order.schedule}',
-    child: Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
+    child: Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      order.mitraName,
-                      style: Theme.of(context).textTheme.titleMedium,
+        border: Border.all(color: const Color(0xFFC4D5D1), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: mitraTealDark.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            order.mitraName,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${order.serviceName} · ${order.durationMinutes} mnt',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Chip(
-                    label: Text(order.status.label),
-                    backgroundColor: _statusColor(order.status),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(order.schedule),
-              const SizedBox(height: 4),
-              Text(
-                'ID ${order.id}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
-              Text(_statusDescription(order.status)),
-            ],
+                    const SizedBox(width: 8),
+                    Chip(
+                      avatar: Icon(
+                        switch (order.status) {
+                          DemoOrderStatus.waiting => PhosphorIconsRegular.clock,
+                          DemoOrderStatus.accepted =>
+                            PhosphorIconsRegular.checkCircle,
+                          DemoOrderStatus.completed =>
+                            PhosphorIconsFill.sealCheck,
+                          DemoOrderStatus.rejected =>
+                            PhosphorIconsRegular.xCircle,
+                        },
+                        size: 16,
+                        color: switch (order.status) {
+                          DemoOrderStatus.waiting => const Color(0xFF7C2D12),
+                          DemoOrderStatus.rejected => const Color(0xFF410002),
+                          _ => mitraTealDark,
+                        },
+                      ),
+                      label: Text(order.status.label),
+                      backgroundColor: _statusColor(order.status),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      PhosphorIconsRegular.calendarBlank,
+                      size: 15,
+                      color: mitraMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(order.schedule)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      formatRupiah(order.price),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: mitraTealDark,
+                      ),
+                    ),
+                    Text(
+                      '· ${order.paymentMethod} (${order.paymentStatus})',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(_statusDescription(order.status)),
+                const Divider(height: 20, color: Color(0xFFD5E4E1)),
+                Row(
+                  children: [
+                    Text(
+                      'ID ${order.id}',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: mitraMuted),
+                    ),
+                    const Spacer(),
+                    const Text(
+                      'Lihat detail',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: mitraTeal,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      PhosphorIconsRegular.caretRight,
+                      size: 16,
+                      color: mitraTeal,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -492,7 +993,7 @@ class _OrderErrorState extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: const Text(
-            'Riwayat pesanan belum dapat dimuat. Coba lagi untuk membaca penyimpanan demo.',
+            'Riwayat pesanan belum dapat dimuat. Silakan coba lagi.',
             style: TextStyle(color: Color(0xFF410002)),
           ),
         ),

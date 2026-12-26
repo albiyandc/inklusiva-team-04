@@ -37,20 +37,36 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byKey(const ValueKey('cust_reg_submit_button')));
-      await tester.pumpAndSettle();
+      Future<void> advance(double progress) async {
+        await tester.tap(find.byKey(const ValueKey('cust_reg_submit_button')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<LinearProgressIndicator>(
+                find.byType(LinearProgressIndicator),
+              )
+              .value,
+          progress,
+        );
+      }
+
+      await advance(.5);
       expect(find.text('Isi nama lengkap Anda.'), findsOneWidget);
-      expect(find.text('Isi alamat email Anda.'), findsOneWidget);
-      expect(find.text('Isi kata sandi Anda.'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('cust_reg_name')),
         'Budi Santoso',
       );
+      await advance(.75);
+      await advance(.75);
+      expect(find.text('Isi alamat email Anda.'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('cust_reg_email')),
         _customerEmail,
       );
+      await advance(1);
+      await advance(1);
+      expect(find.text('Isi kata sandi Anda.'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('cust_reg_password')),
         _customerPassword,

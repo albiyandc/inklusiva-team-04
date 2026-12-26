@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin lokal | Inklusiva</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #f3f7f6;
+      color: #0f1716;
+      font: 16px/1.5 system-ui;
+      margin: 0;
+    }
+    main {
+      max-width: 900px;
+      margin: auto;
+      padding: 24px 18px;
+    }
+    header,
+    article,
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      color: #004d45;
+    }
+    h1 {
+      font-size: clamp(26px, 5vw, 34px);
+      margin: 30px 0 8px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    p {
+      margin: 4px 0;
+      color: #33413f;
+    }
+    form,
+    article,
+    aside {
+      background: white;
+      border-radius: 18px;
+      padding: 20px;
+      margin: 14px 0;
+      overflow-wrap: anywhere;
+    }
+    form {
+      max-width: 420px;
+      margin: 26px auto;
+    }
+    input,
+    button {
+      font: inherit;
+      border-radius: 12px;
+      padding: 11px 14px;
+      min-height: 46px;
+      border: 1px solid #526461;
+    }
+    input {
+      width: 100%;
+      margin: 6px 0 18px;
+      background: #f3f7f6;
+    }
+    button {
+      cursor: pointer;
+      color: #004d45;
+      background: #dfece9;
+      border: 0;
+      font-weight: 600;
+    }
+    form button {
+      width: 100%;
+      background: #006a60;
+      color: white;
+    }
+    button:hover {
+      filter: brightness(0.94);
+    }
+    :focus-visible {
+      outline: 3px solid #006a60;
+      outline-offset: 3px;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    article > div {
+      min-width: 0;
+    }
+    .actions {
+      justify-content: start;
+    }
+    code {
+      font-size: 18px;
+      user-select: all;
+    }
+    aside {
+      background: #a7f3d0;
+    }
+    #notice {
+      color: #004d45;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 520px) {
+      article {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .actions button {
+        flex: 1;
+      }
+      main {
+        padding: 16px;
+      }
+      article {
+        padding: 16px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong>Inklusiva · Admin lokal</strong
+      ><button hidden id="exit">Keluar</button>
+    </header>
+    <form id="login">
+      <h1>Masuk sebagai admin</h1>
+      <label
+        >Email<input
+          type="email"
+          name="email"
+          value="admin@inklusiva.test"
+          autocomplete="username"
+          required
+      /></label>
+      <label
+        >Kata sandi<input
+          type="password"
+          name="master_password"
+          autocomplete="current-password"
+          required
+      /></label>
+      <button>Masuk</button>
+    </form>
+    <p role="status" id="notice"></p>
+    <section hidden id="panel">
+      <header>
+        <h1>Akun pengujian</h1>
+        <button id="reload">Muat ulang</button>
+      </header>
+      <p>
+        Hanya akun di SQLite lokal. Reset mengganti kata sandi dan mengakhiri
+        semua sesi akun tersebut.
+      </p>
+      <aside hidden id="result">
+        <p id="message"></p>
+        <code id="secret"></code> <button id="hide">Tutup</button>
+      </aside>
+      <label>Cari nama atau email<input id="search" type="search" /></label>
+      <div id="list"></div>
+    </section>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id);
+    let token = "",
+      users = [];
+    function clearSecret() {
+      el("result").hidden = true;
+      el("secret").textContent = "";
+    }
+    function leave() {
+      token = "";
+      users = [];
+      clearSecret();
+      el("list").replaceChildren();
+      el("login").hidden = false;
+      el("panel").hidden = el("exit").hidden = true;
+      el("search").value = "";
+    }
+    async function api(route, body) {
+      const r = await fetch("/local/api/v1/" + route, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify(body),
+        redirect: "error",
+      });
+      if (r.status === 401) leave();
+      if (!r.ok)
+        throw Error(
+          r.status === 401
+            ? "Sesi berakhir atau data masuk salah."
+            : r.status === 429
+              ? "Terlalu banyak percobaan. Tunggu satu menit."
+              : "Permintaan gagal. Muat ulang dan coba lagi.",
+        );
+      return r.status === 204 ? null : r.json();
+    }
+    async function run(fn) {
+      document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      el("notice").textContent = "Memproses…";
+      try {
+        await fn();
+        el("notice").textContent = "";
+      } catch (e) {
+        el("notice").textContent = e.message;
+      } finally {
+        document
+          .querySelectorAll("button")
+          .forEach((b) => (b.disabled = false));
+      }
+    }
+    function add(parent, tag, text) {
+      const n = document.createElement(tag);
+      n.textContent = text;
+      parent.append(n);
+      return n;
+    }
+    function render() {
+      const list = el("list");
+      list.replaceChildren();
+      const query = el("search").value.trim().toLowerCase();
+      for (const u of users.filter((u) =>
+        (u.name + " " + u.email).toLowerCase().includes(query),
+      )) {
+        const row = add(list, "article", ""),
+          info = add(row, "div", "");
+        add(info, "h2", u.name);
+        add(info, "p", u.email);
+        add(
+          info,
+          "p",
+          u.role +
+            " · " +
+            (u.active ? "Aktif" : "Nonaktif") +
+            " · " +
+            (u.complete ? "Profil terisi" : "Belum isi profil") +
+            " · " +
+            u.orders +
+            " pesanan",
+        );
+        const actions = add(row, "div", "");
+        actions.className = "actions";
+        for (const [action, label] of [
+          ["reset", "Reset kata sandi"],
+          u.active ? ["disable", "Nonaktifkan"] : ["enable", "Aktifkan"],
+        ]) {
+          add(actions, "button", label).onclick = () => {
+            if (!confirm(label + " untuk " + u.email + "?")) return;
+            run(async () => {
+              clearSecret();
+              const r = await api("admin/users/" + u.id, { action });
+              if (r.password) {
+                el("message").textContent =
+                  "Kata sandi baru " +
+                  u.email +
+                  ". Salin sekarang. Nilai ini hanya ditampilkan sekali.";
+                el("secret").textContent = r.password;
+                el("result").hidden = false;
+                el("result").scrollIntoView();
+              }
+              await load();
+            });
+          };
+        }
+      }
+      if (!list.childElementCount)
+        add(
+          list,
+          "p",
+          query
+            ? "Tidak ada akun yang cocok."
+            : "Belum ada akun. Daftarkan Pelanggan atau Mitra di aplikasi lokal.",
+        );
+    }
+    async function load() {
+      users = await api("admin/users");
+      render();
+    }
+    el("login").onsubmit = (e) => {
+      e.preventDefault();
+      run(async () => {
+        const data = Object.fromEntries(new FormData(el("login")));
+        el("login").reset();
+        token = (await api("admin/login", data)).access_token;
+        el("login").hidden = true;
+        el("panel").hidden = el("exit").hidden = false;
+        await load();
+      });
+    };
+    el("search").oninput = render;
+    el("reload").onclick = () => run(load);
+    el("hide").onclick = clearSecret;
+    el("exit").onclick = () =>
+      run(async () => {
+        try {
+          await api("logout", {});
+        } finally {
+          leave();
+        }
+      });
+    window.addEventListener("pagehide", leave);
+  </script>
+</html>

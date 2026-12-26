@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../mitra/mitra_surface_page.dart';
 import '../mitra/mitra_theme.dart';
 
-class CustomerSurfacePage extends StatelessWidget {
-  const CustomerSurfacePage({
+typedef CustomerSurfacePage = AccountSurfacePage;
+
+class AccountSurfacePage extends StatelessWidget {
+  const AccountSurfacePage({
     super.key,
     required this.title,
     required this.children,
@@ -27,32 +30,25 @@ class CustomerSurfacePage extends StatelessWidget {
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 20),
+            const SizedBox(height: 19),
             if (onBack != null ||
                 (ModalRoute.of(context)?.canPop ?? false)) ...[
               Align(
                 alignment: Alignment.centerLeft,
-                child: FilledButton.tonalIcon(
-                  onPressed: onBack ?? () => Navigator.maybePop(context),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 44),
-                    backgroundColor: mitraTonal,
-                    foregroundColor: mitraTealDark,
-                    shape: const StadiumBorder(),
+                child: Tooltip(
+                  message: MaterialLocalizations.of(context).backButtonTooltip,
+                  excludeFromSemantics: true,
+                  child: FilledButton.tonalIcon(
+                    onPressed: onBack ?? () => Navigator.maybePop(context),
+                    style: mitraPill(mitraTonal, mitraInk, height: 44),
+                    icon: const Icon(PhosphorIconsRegular.arrowLeft, size: 18),
+                    label: const Text('Kembali'),
                   ),
-                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                  label: const Text('Kembali'),
                 ),
               ),
               const SizedBox(height: 16),
             ],
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
+            MitraTitle(title),
             if (kicker != null) ...[
               const SizedBox(height: 4),
               Text(
