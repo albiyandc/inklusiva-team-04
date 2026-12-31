@@ -80,7 +80,11 @@ const parseServices = (raw: string, fallbackPrice = 75000) => {
       : defaultServices;
   }
   try {
-    const parsed = z.array(serviceSchema).min(1).max(12).safeParse(JSON.parse(raw));
+    const parsed = z
+      .array(serviceSchema)
+      .min(1)
+      .max(12)
+      .safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : defaultServices;
   } catch {
     return defaultServices;
@@ -91,6 +95,8 @@ const profileFields = z.object({
   email,
   no_hp: text,
   jenis_kelamin: text,
+  nama_bank: z.string().trim().max(60).optional(),
+  nomor_rekening: z.string().trim().max(30).optional(),
   bio: z.string().max(3000).optional(),
   alamat_domisili: z.string().max(2000).optional(),
   foto_url: z.string().max(1500000).optional(),
@@ -98,13 +104,25 @@ const profileFields = z.object({
   status_ketersediaan: z.enum(["Tersedia", "Tutup sementara"]).optional(),
   layanan: z.array(serviceSchema).max(12).optional(),
 });
+const validateMitraBankDetails = (
+  data: Pick<z.infer<typeof profileFields>, "nama_bank" | "nomor_rekening">,
+) => {
+  check(data.nama_bank?.trim(), 400, "Nama bank wajib diisi.");
+  check(
+    /^\d{6,30}$/.test(data.nomor_rekening ?? ""),
+    400,
+    "Nomor rekening harus berisi 6–30 digit.",
+  );
+};
 const optionalCoord = (max: number) =>
   z
     .union([z.string(), z.number(), z.null()])
     .optional()
     .transform((v) => (v == null ? "" : String(v).trim()))
     .refine(
-      (v) => v === "" || (!Number.isNaN(Number(v)) && Number(v) >= -max && Number(v) <= max),
+      (v) =>
+        v === "" ||
+        (!Number.isNaN(Number(v)) && Number(v) >= -max && Number(v) <= max),
       { message: `Koordinat harus di antara -${max} dan ${max}` },
     );
 const profileJson = (p: Profile) => {
@@ -296,6 +314,24 @@ export function createApp(db: PrismaClient) {
       }),
     );
   });
+  api.get("/mitra/:id/payment-details", async (req, res) => {
+    check(res.locals.user.role === CUSTOMER);
+    const id = z.coerce.number().int().positive().parse(req.params.id);
+    const profile = await db.profile.findFirst({
+      where: { id_user: id, user: { role: MITRA, active: true } },
+      select: { nama_bank: true, nomor_rekening: true },
+    });
+    check(profile, 404, "Detail rekening Mitra tidak tersedia.");
+    check(
+      profile.nama_bank.trim() && profile.nomor_rekening.trim(),
+      404,
+      "Detail rekening Mitra tidak tersedia.",
+    );
+    res.json({
+      nama_bank: profile.nama_bank,
+      nomor_rekening: profile.nomor_rekening,
+    });
+  });
   api.use("/:kind", (req, res, next) => {
     if (["customer", "mitra"].includes(req.params.kind))
       check(
@@ -318,6 +354,7 @@ export function createApp(db: PrismaClient) {
     const u: User = res.locals.user;
     check(req.body?.id_user === u.id);
     const { layanan, ...data } = profileFields.parse(req.body);
+    if (u.role === MITRA) validateMitraBankDetails(data);
     const p = await db.profile.create({
       data: {
         ...data,
@@ -353,6 +390,7 @@ export function createApp(db: PrismaClient) {
     const id = res.locals.user.id;
     check(Number(req.params.id) === id);
     const { layanan, ...data } = profileFields.parse(req.body);
+    if (res.locals.user.role === MITRA) validateMitraBankDetails(data);
     res.json(
       profileJson(
         await db.profile.update({
@@ -400,9 +438,7 @@ export function createApp(db: PrismaClient) {
         serviceName: z.string().trim().min(1).max(120).optional(),
         durationMinutes: z.coerce.number().int().min(15).max(300).optional(),
         price: z.coerce.number().int().min(0).max(10000000).optional(),
-        paymentMethod: z
-          .enum(["Tunai di tempat", "Transfer bank", "QRIS"])
-          .optional(),
+        paymentMethod: z.enum(["Tunai di tempat", "Transfer bank"]).optional(),
         notes: z.string().max(1000).optional(),
         latitude: optionalCoord(90),
         longitude: optionalCoord(180),
@@ -456,7 +492,9 @@ export function createApp(db: PrismaClient) {
         },
         data: {
           status: input.status,
-          ...(input.paymentStatus ? { paymentStatus: input.paymentStatus } : {}),
+          ...(input.paymentStatus
+            ? { paymentStatus: input.paymentStatus }
+            : {}),
         },
       });
       check(result.count, 409, "Status tidak dapat diubah");

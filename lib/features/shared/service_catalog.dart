@@ -48,16 +48,8 @@ class ServiceOption {
 }
 
 const defaultServiceOptions = <ServiceOption>[
-  ServiceOption(
-    name: 'Pijat seluruh tubuh',
-    durationMinutes: 60,
-    price: 75000,
-  ),
-  ServiceOption(
-    name: 'Pijat refleksi kaki',
-    durationMinutes: 45,
-    price: 55000,
-  ),
+  ServiceOption(name: 'Pijat seluruh tubuh', durationMinutes: 60, price: 75000),
+  ServiceOption(name: 'Pijat refleksi kaki', durationMinutes: 45, price: 55000),
   ServiceOption(
     name: 'Pijat punggung & bahu',
     durationMinutes: 90,
@@ -65,11 +57,7 @@ const defaultServiceOptions = <ServiceOption>[
   ),
 ];
 
-const paymentMethods = <String>[
-  'Tunai di tempat',
-  'Transfer bank',
-  'QRIS',
-];
+const paymentMethods = <String>['Tunai di tempat', 'Transfer bank'];
 
 const timeSlots = <String>[
   '09.00',
@@ -104,15 +92,7 @@ Uint8List? decodeDataImage(String source) {
 }
 
 String formatIndonesianDate(DateTime date) {
-  const days = [
-    'Senin',
-    'Selasa',
-    'Rabu',
-    'Kamis',
-    'Jumat',
-    'Sabtu',
-    'Minggu',
-  ];
+  const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
   const months = [
     'Jan',
     'Feb',

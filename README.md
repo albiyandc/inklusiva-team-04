@@ -1,10 +1,12 @@
 # pijat_netra
 
-## Pengujian lokal
+## Menjalankan aplikasi lokal
 
-Flutter Web dan Express memakai alamat yang sama di http://localhost:8083. Nilai bawaan `API_BASE_URL=/local` mengirim permintaan ke `/local/api/v1` di server ini. Jika backend mati, aplikasi tidak beralih ke server Inklusiva.
+Aplikasi lokal memakai Flutter Web dan Express di http://localhost:8083. Flutter mengirim permintaan ke backend lokal melalui `/local/api/v1`. Jika backend mati, aplikasi tidak beralih ke server Inklusiva.
 
-Gunakan Flutter dan Node.js 24. Jalankan dari direktori proyek.
+Gunakan Flutter dan Node.js 24. Buka PowerShell di direktori utama proyek.
+
+### Pertama kali
 
 ```powershell
 flutter pub get
@@ -14,7 +16,23 @@ npm --prefix backend run setup
 npm --prefix backend start
 ```
 
-Setelah instalasi cukup jalankan `npm --prefix backend start`. Ulangi build web setelah mengubah Flutter. Port 8083 harus kosong. Express hanya menerima koneksi loopback. Di T3 Code buka alamat localhost tersebut melalui **Open on this device**. Server Flutter mandiri dari `flutter run` tidak menyertakan Express.
+`npm --prefix backend run setup` membuat klien Prisma dan menerapkan migrasi, termasuk kolom nama bank dan nomor rekening Mitra. Jalankan lagi setelah skema database berubah, bukan setiap kali membuka aplikasi. Perintah terakhir menjalankan server. Biarkan terminal itu tetap terbuka, lalu buka http://localhost:8083 di browser. Di T3 Code, gunakan **Open on this device** untuk membuka alamat tersebut.
+
+### Menjalankan lagi
+
+Setelah persiapan pertama, jalankan dari direktori utama proyek:
+
+```powershell
+npm --prefix backend start
+```
+
+Jika mengubah kode Flutter, buat ulang aplikasi web sebelum menjalankan server:
+
+```powershell
+flutter build web --no-web-resources-cdn --no-wasm-dry-run
+```
+
+Pastikan port 8083 tidak sedang dipakai. Express hanya menerima koneksi dari perangkat yang sama. `flutter run` tanpa Express tidak menyediakan backend lokal.
 
 1. Daftar sebagai Mitra dan lengkapi profil agar muncul di daftar. Gunakan data uji.
 2. Di perangkat atau tab lain, daftar sebagai Pelanggan, lengkapi profil, pilih Mitra, lalu kirim pesanan. Gunakan email berbeda untuk tiap akun.

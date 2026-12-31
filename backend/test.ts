@@ -90,6 +90,10 @@ test("Isolated SQLite: registration, profiles, bookings and admin controls", asy
       bio: "",
       alamat_domisili: "Alamat uji",
     };
+    const bankProfile =
+      role === 30
+        ? { ...profile, nama_bank: "BCA", nomor_rekening: "1234789304358" }
+        : profile;
     await call(
       route + "/get-by-user-id?id_user=" + id_user,
       "GET",
@@ -98,12 +102,37 @@ test("Isolated SQLite: registration, profiles, bookings and admin controls", asy
       token,
     );
     await call(route, "POST", 401, profile);
-    await call(route, "POST", 201, profile, token);
+    if (role === 30) {
+      await call(
+        route,
+        "POST",
+        400,
+        { ...profile, nama_bank: "", nomor_rekening: "" },
+        token,
+      );
+      await call(
+        route,
+        "POST",
+        400,
+        { ...bankProfile, nomor_rekening: "12AB" },
+        token,
+      );
+    }
+    await call(route, "POST", 201, bankProfile, token);
+    if (role === 30) {
+      await call(
+        route + "/" + id_user,
+        "PUT",
+        400,
+        { ...profile, nama_bank: "", nomor_rekening: "" },
+        token,
+      );
+    }
     await call(
       route + "/" + id_user,
       "PUT",
       200,
-      { ...profile, bio: "uji" },
+      { ...bankProfile, bio: "uji" },
       token,
     );
     await call(
@@ -113,18 +142,18 @@ test("Isolated SQLite: registration, profiles, bookings and admin controls", asy
       { id_user, latitude: "-6", longitude: "107", alamat_domisili: "Uji" },
       token,
     );
-    assert.equal(
-      (
-        await call(
-          route + "/get-by-user-id?id_user=" + id_user,
-          "GET",
-          200,
-          undefined,
-          token,
-        )
-      ).bio,
-      "uji",
+    const savedProfile = await call(
+      route + "/get-by-user-id?id_user=" + id_user,
+      "GET",
+      200,
+      undefined,
+      token,
     );
+    assert.equal(savedProfile.bio, "uji");
+    if (role === 30) {
+      assert.equal(savedProfile.nama_bank, "BCA");
+      assert.equal(savedProfile.nomor_rekening, "1234789304358");
+    }
     return { token, id: id_user, email };
   }
   await call("auth/signup", "POST", 400, {
@@ -143,10 +172,45 @@ test("Isolated SQLite: registration, profiles, bookings and admin controls", asy
     undefined,
     m.token,
   );
-  assert.equal((await call("mitra", "GET", 200, undefined, c.token)).length, 2);
+  const publicMitras = await call("mitra", "GET", 200, undefined, c.token);
+  assert.equal(publicMitras.length, 2);
+  for (const mitra of publicMitras) {
+    assert.equal(mitra.nama_bank, undefined);
+    assert.equal(mitra.nomor_rekening, undefined);
+  }
+  assert.deepEqual(
+    await call(`mitra/${m.id}/payment-details`, "GET", 200, undefined, c.token),
+    { nama_bank: "BCA", nomor_rekening: "1234789304358" },
+  );
+  await call(
+    `mitra/${m.id}/payment-details`,
+    "GET",
+    403,
+    undefined,
+    m.token,
+  );
+  await call(
+    "mitra/9999/payment-details",
+    "GET",
+    404,
+    undefined,
+    c.token,
+  );
   const users = await call("admin/users", "GET", 200, undefined, admin);
   assert.equal(users.length, 3);
   assert(!JSON.stringify(users).includes("password"));
+  await call(
+    "orders",
+    "POST",
+    400,
+    {
+      mitraId: m.id,
+      schedule: "Sabtu",
+      address: "Uji",
+      paymentMethod: "QRIS",
+    },
+    c.token,
+  );
   const { id } = await call(
     "orders",
     "POST",

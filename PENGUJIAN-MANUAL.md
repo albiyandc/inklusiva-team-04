@@ -45,7 +45,8 @@ Gunakan checklist ini untuk mencatat hasil pemeriksaan langsung di aplikasi. Tan
    - Harapan: tinjauan menampilkan Mitra, jadwal, alamat, layanan, dan jumlah yang sesuai.
 6. Tekan **Kembali** untuk mengubah pesanan.
    - Harapan: jadwal dan alamat yang sudah diisi tetap ada.
-7. Tinjau lagi, lalu tekan **Kirim pesanan** satu kali.
+7. Pastikan hanya **Tunai di tempat** dan **Transfer bank** yang tersedia; QRIS tidak ditampilkan. Pilih **Transfer bank**.
+   - Harapan: rekening hanya dimuat setelah opsi dipilih. Pada Mitra demo yang belum memiliki detail rekening, muncul keterangan rekening belum tersedia dan pesanan tidak bisa dilanjutkan dengan transfer. Pilih **Tunai di tempat**, tinjau pesanan, lalu tekan **Kirim pesanan** satu kali.
    - Harapan: muncul konfirmasi pesanan terkirim dengan status **Menunggu** dan ID pesanan.
 8. Catat ID pesanan A: ____________________
 9. Buka **Riwayat** Pelanggan.
@@ -143,19 +144,21 @@ Untuk menguji pendaftaran, profil, lokasi, dan daftar Mitra yang disimpan ke ser
 **Mitra**
 
 1. Daftarkan email uji baru sebagai Mitra.
-2. Lengkapi profil. Coba simpan dengan nomor HP/jenis kelamin kosong, lalu isi data valid.
-   - Harapan: validasi muncul untuk data wajib; profil valid tersimpan.
-3. Uji izin GPS ditolak, lalu coba lagi setelah izin diaktifkan. Simpan alamat/koordinat.
+2. Lengkapi profil. Coba simpan dengan nomor HP, jenis kelamin, nama bank, atau nomor rekening kosong. Isi contoh `BCA` dan nomor rekening 13 digit, lalu simpan.
+   - Harapan: semua field wajib tervalidasi, nomor rekening hanya menerima digit, dan profil valid tersimpan.
+3. Buka lagi Edit profil dan pastikan nama bank serta nomor rekening tetap terisi. Buka daftar Mitra dari akun Pelanggan.
+   - Harapan: data rekening ada di profil Mitra sendiri, tetapi tidak ditampilkan pada daftar publik Mitra.
+4. Uji izin GPS ditolak, lalu coba lagi setelah izin diaktifkan. Simpan alamat/koordinat.
    - Harapan: pengambilan GPS dan penyimpanan lokasi merupakan langkah terpisah; aplikasi memberi umpan balik yang jelas.
-4. Edit profil dan simpan perubahan.
+5. Edit profil dan simpan perubahan.
    - Harapan: perubahan tersimpan setelah halaman dibuka ulang.
-5. Periksa status verifikasi yang dikembalikan server.
+6. Periksa status verifikasi yang dikembalikan server.
    - Harapan: status ditampilkan sebagai teks, tidak berubah sendiri akibat membuka halaman.
 
 **Pesanan backend lokal**
 
-1. Login sebagai Pelanggan dan buat pesanan ke Mitra yang profilnya lengkap.
-2. Login sebagai Mitra tujuan, buka pesanan masuk, lalu terima dan selesaikan. Ulangi pesanan lain dan tolak.
+1. Login sebagai Pelanggan dan buat pesanan ke Mitra yang profilnya lengkap. Sebelum memilih **Transfer bank**, pastikan nomor rekening belum tampil. Setelah dipilih, pastikan rekening Mitra tampil tepat di bawah pilihan pembayaran dengan format seperti `BCA - 29183901348`. Ubah ke **Tunai di tempat** dan pastikan detail rekening tidak lagi tampil.
+2. Kirim pesanan, lalu login sebagai Mitra tujuan, buka pesanan masuk, dan terima lalu selesaikan. Ulangi pesanan lain dan tolak.
 3. Muat ulang daftar/status di sisi Pelanggan.
    - Harapan: ID dan status sama pada kedua role; pesanan milik akun lain tidak terlihat; status yang tidak sah ditolak.
 

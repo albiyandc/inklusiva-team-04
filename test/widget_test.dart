@@ -101,6 +101,8 @@ void main() {
                     'nama_lengkap': 'Albiyan Mitra',
                     'no_hp': '081234567890',
                     'jenis_kelamin': 'L',
+                    'nama_bank': 'BCA',
+                    'nomor_rekening': '1234789304358',
                     'status_verifikasi': 'pending',
                   }),
                   200,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -41,6 +42,10 @@ class _MitraProfilePageState extends State<MitraProfilePage> {
   );
   late final _phone = TextEditingController(text: widget.profile?.phone);
   late final _bio = TextEditingController(text: widget.profile?.bio);
+  late final _bankName = TextEditingController(text: widget.profile?.bankName);
+  late final _bankAccountNumber = TextEditingController(
+    text: widget.profile?.bankAccountNumber,
+  );
   late String? _gender = switch (widget.profile?.gender) {
     'L' => 'L',
     'P' => 'P',
@@ -63,6 +68,8 @@ class _MitraProfilePageState extends State<MitraProfilePage> {
     _email.dispose();
     _phone.dispose();
     _bio.dispose();
+    _bankName.dispose();
+    _bankAccountNumber.dispose();
     super.dispose();
   }
 
@@ -84,7 +91,8 @@ class _MitraProfilePageState extends State<MitraProfilePage> {
       if (bytes.length > 900 * 1024) {
         if (mounted) {
           setState(
-            () => _error = 'Ukuran foto terlalu besar. Pilih foto di bawah 900 KB.',
+            () => _error =
+                'Ukuran foto terlalu besar. Pilih foto di bawah 900 KB.',
           );
         }
         return;
@@ -206,6 +214,8 @@ class _MitraProfilePageState extends State<MitraProfilePage> {
           phone: _phone.text.trim(),
           gender: _gender!,
           bio: _bio.text.trim(),
+          bankName: _bankName.text.trim(),
+          bankAccountNumber: _bankAccountNumber.text.trim(),
           address: widget.profile?.address ?? '',
           verification: widget.profile?.verification ?? '',
           photoUrl: _photoUrl,
@@ -341,9 +351,44 @@ class _MitraProfilePageState extends State<MitraProfilePage> {
                 validator: (value) =>
                     value == null ? 'Pilih jenis kelamin.' : null,
               ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('mitra_bank_name'),
+                controller: _bankName,
+                enabled: !_saving,
+                textCapitalization: TextCapitalization.words,
+                maxLength: 60,
+                decoration: const InputDecoration(
+                  labelText: 'Nama bank',
+                  hintText: 'Contoh: BCA',
+                ),
+                validator: (value) =>
+                    value?.trim().isNotEmpty == true ? null : 'Isi nama bank.',
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const ValueKey('mitra_bank_account_number'),
+                controller: _bankAccountNumber,
+                enabled: !_saving,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                maxLength: 30,
+                decoration: const InputDecoration(
+                  labelText: 'Nomor rekening',
+                  hintText: 'Contoh: 1234789304358',
+                ),
+                validator: (value) {
+                  final accountNumber = value?.trim() ?? '';
+                  if (accountNumber.isEmpty) return 'Isi nomor rekening.';
+                  return RegExp(r'^\d{6,30}$').hasMatch(accountNumber)
+                      ? null
+                      : 'Nomor rekening harus berisi 6–30 digit.';
+                },
+              ),
               if (!widget.first) ...[
                 const SizedBox(height: 12),
                 TextFormField(
+                  key: const ValueKey('mitra_bio'),
                   controller: _bio,
                   minLines: 2,
                   maxLines: 4,

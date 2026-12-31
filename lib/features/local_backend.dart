@@ -46,6 +46,15 @@ class LocalBackend {
     }
   }
 
+  Future<MitraBankDetails?> fetchMitraBankDetails(int mitraId) async {
+    final response = await request('GET', 'mitra/$mitraId/payment-details');
+    if (response is! Map<String, dynamic>) return null;
+    final details = MitraBankDetails.fromJson(response);
+    return details.bankName.isNotEmpty && details.accountNumber.isNotEmpty
+        ? details
+        : null;
+  }
+
   Future<void> saveProfile(CustomerProfile p) async {
     await request('PUT', 'customer/${p.id}', {
       'nama_lengkap': p.namaLengkap,

@@ -184,6 +184,8 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     List<ServiceOption> services = defaultServiceOptions,
     String photoUrl = '',
   }) {
+    final backend = _local;
+    final mitraId = int.tryParse(mitra.split(':').last);
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CustomerOrderFlowPage(
@@ -192,6 +194,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           mitraName: name,
           services: services,
           mitraPhotoUrl: photoUrl,
+          loadMitraBankDetails:
+              backend == null || mitraId == null || mitraId <= 0
+              ? null
+              : () => backend.fetchMitraBankDetails(mitraId),
           initialAddress: _profile?.alamatDomisili.isNotEmpty == true
               ? _profile!.alamatDomisili
               : _demoAddress,
@@ -465,10 +471,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0xFFC4D5D1),
-                  width: 1,
-                ),
+                border: Border.all(color: const Color(0xFFC4D5D1), width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

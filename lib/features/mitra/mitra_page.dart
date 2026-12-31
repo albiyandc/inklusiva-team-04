@@ -190,6 +190,8 @@ class _MitraHomeState extends State<_MitraHome> {
                 phone: profile?.phone ?? '',
                 gender: profile?.gender ?? '',
                 bio: profile?.bio ?? '',
+                bankName: profile?.bankName ?? '',
+                bankAccountNumber: profile?.bankAccountNumber ?? '',
                 address: address,
               );
             },
@@ -297,7 +299,9 @@ class _MitraHomeState extends State<_MitraHome> {
         (!_local &&
             (profile == null ||
                 profile.phone.isEmpty ||
-                profile.gender.isEmpty))) {
+                profile.gender.isEmpty ||
+                profile.bankName.trim().isEmpty ||
+                profile.bankAccountNumber.trim().isEmpty))) {
       return _profileGate();
     }
     return PopScope(
@@ -326,7 +330,8 @@ class _MitraHomeState extends State<_MitraHome> {
               photoUrl: profile?.photoUrl ?? '',
               availability: profile?.availability ?? 'Tersedia',
               serviceCount: (profile?.services ?? defaultServiceOptions).length,
-              verified: profile?.verification == 'approved' ||
+              verified:
+                  profile?.verification == 'approved' ||
                   profile?.verification == 'verified',
               accountLabel: _local
                   ? 'Akun contoh'

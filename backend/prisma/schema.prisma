@@ -37,6 +37,8 @@ model Profile {
   email               String
   no_hp               String
   jenis_kelamin       String
+  nama_bank           String @default("")
+  nomor_rekening      String @default("")
   bio                 String @default("")
   alamat_domisili     String @default("")
   latitude            String @default("")

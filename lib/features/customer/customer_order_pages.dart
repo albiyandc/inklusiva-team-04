@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -7,6 +9,7 @@ import '../mitra/mitra_theme.dart';
 import '../mitra/motion/mitra_motion.dart';
 import '../shared/osm_location_picker.dart';
 import '../shared/service_catalog.dart';
+import 'customer_models.dart';
 import 'customer_surface_page.dart';
 
 class CustomerOrderFlowPage extends StatefulWidget {
@@ -20,6 +23,7 @@ class CustomerOrderFlowPage extends StatefulWidget {
     this.initialLongitude = '',
     this.services = defaultServiceOptions,
     this.mitraPhotoUrl = '',
+    this.loadMitraBankDetails,
     this.store,
   });
 
@@ -31,6 +35,7 @@ class CustomerOrderFlowPage extends StatefulWidget {
   final String initialLongitude;
   final List<ServiceOption> services;
   final String mitraPhotoUrl;
+  final Future<MitraBankDetails?> Function()? loadMitraBankDetails;
   final DemoOrderStore? store;
 
   @override
@@ -53,6 +58,10 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
   bool _showMap = false;
   bool _reviewing = false;
   bool _saving = false;
+  bool _loadingBankDetails = false;
+  MitraBankDetails? _bankDetails;
+  String? _bankDetailsError;
+  int _bankDetailsRequest = 0;
   String? _sendError;
 
   DemoOrderStore get _store => widget.store ?? DemoOrderStore.shared;
@@ -89,8 +98,77 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
     });
   }
 
+  void _selectPaymentMethod(String method) {
+    if (_saving) return;
+    final request = ++_bankDetailsRequest;
+    setState(() {
+      _paymentMethod = method;
+      _bankDetailsError = null;
+      if (method != 'Transfer bank') {
+        _loadingBankDetails = false;
+      } else {
+        _bankDetails = null;
+        _loadingBankDetails = true;
+      }
+    });
+    if (method != 'Transfer bank') return;
+
+    final load = widget.loadMitraBankDetails;
+    if (load == null) {
+      setState(() {
+        _loadingBankDetails = false;
+        _bankDetailsError =
+            'Detail rekening Mitra belum tersedia pada koneksi ini. Pilih Tunai di tempat.';
+      });
+      return;
+    }
+    unawaited(_loadBankDetails(load, request));
+  }
+
+  Future<void> _loadBankDetails(
+    Future<MitraBankDetails?> Function() load,
+    int request,
+  ) async {
+    try {
+      final details = await load();
+      if (!mounted ||
+          request != _bankDetailsRequest ||
+          _paymentMethod != 'Transfer bank') {
+        return;
+      }
+      setState(() {
+        _loadingBankDetails = false;
+        _bankDetails = details;
+        if (details == null) {
+          _bankDetailsError =
+              'Rekening Mitra belum tersedia. Pilih Tunai di tempat atau coba lagi.';
+        }
+      });
+    } catch (_) {
+      if (!mounted ||
+          request != _bankDetailsRequest ||
+          _paymentMethod != 'Transfer bank') {
+        return;
+      }
+      setState(() {
+        _loadingBankDetails = false;
+        _bankDetailsError =
+            'Detail rekening belum dapat dimuat. Periksa koneksi atau pilih Tunai di tempat.';
+      });
+    }
+  }
+
   void _reviewOrder() {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (_paymentMethod == 'Transfer bank' && _bankDetails == null) {
+      if (!_loadingBankDetails) {
+        setState(
+          () => _bankDetailsError ??=
+              'Muat detail rekening Mitra sebelum melanjutkan.',
+        );
+      }
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _sendError = null;
@@ -152,6 +230,84 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
     if (mounted) setState(() => _saving = false);
   }
 
+  Widget _bankDetailsPanel(BuildContext context) {
+    if (_loadingBankDetails) {
+      return Semantics(
+        liveRegion: true,
+        child: CustomerPanel(
+          color: mitraPanel,
+          child: Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Memuat rekening Mitra…',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final details = _bankDetails;
+    if (details != null) {
+      return CustomerPanel(
+        color: mitraPanel,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Rekening Mitra',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 4),
+            SelectableText(
+              details.formattedAccount,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: mitraTealDark,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Semantics(
+      liveRegion: true,
+      child: CustomerPanel(
+        color: const Color(0xFFFFEDD5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _bankDetailsError ??
+                  'Detail rekening Mitra belum tersedia. Pilih Tunai di tempat.',
+              style: const TextStyle(color: Color(0xFF7C2D12)),
+            ),
+            if (widget.loadMitraBankDetails != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () => _selectPaymentMethod('Transfer bank'),
+                  child: const Text('Coba lagi'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SurfaceReveal(
     key: ValueKey(_reviewing),
@@ -172,7 +328,9 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
               ? 'customer_order_send_button'
               : 'customer_order_review_button',
         ),
-        onPressed: _saving ? null : (_reviewing ? _sendOrder : _reviewOrder),
+        onPressed: _saving || _loadingBankDetails
+            ? null
+            : (_reviewing ? _sendOrder : _reviewOrder),
         style: mitraPill(mitraTeal, Colors.white),
         child: _saving
             ? const Row(
@@ -245,6 +403,11 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                   label: 'Metode pembayaran',
                   value: _paymentMethod,
                 ),
+                if (_paymentMethod == 'Transfer bank' && _bankDetails != null)
+                  CustomerSummaryRow(
+                    label: 'Rekening Mitra',
+                    value: _bankDetails!.formattedAccount,
+                  ),
                 if (_notes.text.trim().isNotEmpty)
                   CustomerSummaryRow(
                     label: 'Catatan',
@@ -583,10 +746,14 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                         selectedColor: mitraMint,
                         onSelected: _saving
                             ? null
-                            : (_) => setState(() => _paymentMethod = method),
+                            : (_) => _selectPaymentMethod(method),
                       ),
                   ],
                 ),
+                if (_paymentMethod == 'Transfer bank') ...[
+                  const SizedBox(height: 8),
+                  _bankDetailsPanel(context),
+                ],
                 const SizedBox(height: 12),
                 TextFormField(
                   key: const ValueKey('customer_order_notes'),

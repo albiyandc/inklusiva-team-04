@@ -13,6 +13,8 @@ class MitraProfile {
     required this.phone,
     required this.gender,
     this.bio = '',
+    this.bankName = '',
+    this.bankAccountNumber = '',
     this.address = '',
     this.verification = '',
     this.photoUrl = '',
@@ -37,6 +39,8 @@ class MitraProfile {
       phone: json['no_hp'] as String? ?? '',
       gender: json['jenis_kelamin'] as String? ?? '',
       bio: json['bio'] as String? ?? '',
+      bankName: json['nama_bank'] as String? ?? '',
+      bankAccountNumber: json['nomor_rekening'] as String? ?? '',
       address: json['alamat_domisili'] as String? ?? '',
       verification: json['status_verifikasi'] as String? ?? '',
       photoUrl: json['foto_url'] as String? ?? '',
@@ -56,6 +60,8 @@ class MitraProfile {
   final String phone;
   final String gender;
   final String bio;
+  final String bankName;
+  final String bankAccountNumber;
   final String address;
   final String verification;
   final String photoUrl;
@@ -72,6 +78,8 @@ class MitraProfile {
     'no_hp': phone,
     'jenis_kelamin': gender,
     'bio': bio,
+    'nama_bank': bankName,
+    'nomor_rekening': bankAccountNumber,
     'foto_url': photoUrl,
     'status_ketersediaan': availability,
     'tarif_per_jam': services.firstOrNull?.price ?? 75000,

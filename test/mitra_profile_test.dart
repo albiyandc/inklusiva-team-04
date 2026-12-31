@@ -34,6 +34,8 @@ void main() {
                 'email': 'mitra@example.test',
                 'no_hp': '081234567890',
                 'jenis_kelamin': 'L',
+                'nama_bank': body['nama_bank'] ?? 'BCA',
+                'nomor_rekening': body['nomor_rekening'] ?? '1234789304358',
                 'status_verifikasi': 'pending',
                 ...body,
               },
@@ -63,10 +65,22 @@ void main() {
       await press(tester, 'Lengkapi profil');
       await press(tester, 'Simpan profil');
       expect(find.textContaining('Nomor HP harus berisi'), findsOneWidget);
+      expect(find.text('Isi nama bank.'), findsOneWidget);
+      expect(find.text('Isi nomor rekening.'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).at(2), '081234567890');
       await press(tester, 'Jenis kelamin');
       await press(tester, 'Laki-laki');
+      await tester.enterText(
+        find.byKey(const ValueKey('mitra_bank_name')),
+        'BCA',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('mitra_bank_account_number')),
+        '1234789304358',
+      );
       await press(tester, 'Simpan profil');
+      expect(jsonDecode(requests[1].body)['nama_bank'], 'BCA');
+      expect(jsonDecode(requests[1].body)['nomor_rekening'], '1234789304358');
       expect(find.text('Atur lokasi'), findsOneWidget);
       expect(jsonDecode(requests[1].body)['id_user'], 19);
       await tester.enterText(find.byType(TextFormField), 'Alamat Uji No. 8');
@@ -89,13 +103,23 @@ void main() {
       await press(tester, 'Pengaturan');
       await press(tester, 'Edit profil');
       await tester.enterText(
-        find.byType(TextFormField).last,
+        find.byKey(const ValueKey('mitra_bio')),
         'Pijat relaksasi',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('mitra_bank_name')),
+        'Mandiri',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('mitra_bank_account_number')),
+        '9876543210',
       );
       await press(tester, 'Simpan profil');
       expect(requests.last.method, 'PUT');
       expect(requests.last.url.path, '/api/v1/mitra/43');
       expect(jsonDecode(requests.last.body)['bio'], 'Pijat relaksasi');
+      expect(jsonDecode(requests.last.body)['nama_bank'], 'Mandiri');
+      expect(jsonDecode(requests.last.body)['nomor_rekening'], '9876543210');
       expect(tester.takeException(), isNull);
     },
   );

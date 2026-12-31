@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:pijat_netra/features/auth/auth_models.dart';
 import 'package:pijat_netra/features/customer/customer_home_page.dart';
+import 'package:pijat_netra/features/customer/customer_models.dart';
 import 'package:pijat_netra/features/customer/customer_order_pages.dart';
 import 'package:pijat_netra/features/demo_orders/demo_order_store.dart';
 import 'package:pijat_netra/features/mitra/mitra_theme.dart';
@@ -72,6 +73,85 @@ void main() {
     });
   }
 
+  testWidgets('bank details appear only after transfer is selected', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const account = 'BCA - 29183901348';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mitraTheme(),
+        home: CustomerOrderFlowPage(
+          customer: DemoOrderStore.demoCustomer,
+          mitra: 'mitra:27',
+          mitraName: 'Mitra Demo',
+          loadMitraBankDetails: () async => const MitraBankDetails(
+            bankName: 'BCA',
+            accountNumber: '29183901348',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text(account), findsNothing);
+    final transferOption = find.widgetWithText(ChoiceChip, 'Transfer bank');
+    await tester.tap(transferOption);
+    await tester.pumpAndSettle();
+
+    expect(find.text(account), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(account)).dy,
+      greaterThan(tester.getBottomLeft(transferOption).dy),
+    );
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Tunai di tempat'));
+    await tester.pumpAndSettle();
+    expect(find.text(account), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('transfer without bank details cannot proceed to review', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: mitraTheme(),
+        home: const CustomerOrderFlowPage(
+          customer: DemoOrderStore.demoCustomer,
+          mitra: DemoOrderStore.demoMitra,
+          mitraName: 'Mitra Demo',
+        ),
+      ),
+    );
+
+    final transferOption = find.widgetWithText(ChoiceChip, 'Transfer bank');
+    await tester.tap(transferOption);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('belum tersedia pada koneksi ini'),
+      findsOneWidget,
+    );
+
+    final reviewButton = find.byKey(
+      const ValueKey('customer_order_review_button'),
+    );
+    await tester.ensureVisible(reviewButton);
+    await tester.tap(reviewButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Isi detail pesanan'), findsOneWidget);
+    expect(
+      find.text('Pastikan rincian pesanan sudah benar sebelum dikirim.'),
+      findsNothing,
+    );
+  });
+
   testWidgets('order review wraps a long address with enlarged text', (
     tester,
   ) async {
@@ -97,6 +177,9 @@ void main() {
       ),
     );
 
+    expect(find.text('Tunai di tempat'), findsOneWidget);
+    expect(find.text('Transfer bank'), findsOneWidget);
+    expect(find.text('QRIS'), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('customer_order_schedule')),
       'Sabtu pukul 10.00',

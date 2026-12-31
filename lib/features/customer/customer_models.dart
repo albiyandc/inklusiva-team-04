@@ -192,6 +192,21 @@ class MitraSummary {
   bool get isAvailable => statusKetersediaan != 'Tutup sementara';
 }
 
+class MitraBankDetails {
+  const MitraBankDetails({required this.bankName, required this.accountNumber});
+
+  factory MitraBankDetails.fromJson(Map<String, dynamic> json) =>
+      MitraBankDetails(
+        bankName: _asString(json['nama_bank']),
+        accountNumber: _asString(json['nomor_rekening']),
+      );
+
+  final String bankName;
+  final String accountNumber;
+
+  String get formattedAccount => '$bankName - $accountNumber';
+}
+
 int _asInt(Object? value) {
   if (value is int) return value;
   if (value is num) return value.toInt();

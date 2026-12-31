@@ -1,0 +1,2 @@
+ALTER TABLE "Profile" ADD COLUMN "nama_bank" TEXT NOT NULL DEFAULT '';
+ALTER TABLE "Profile" ADD COLUMN "nomor_rekening" TEXT NOT NULL DEFAULT '';
