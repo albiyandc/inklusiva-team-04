@@ -112,6 +112,10 @@ void main() {
 
       expect(find.text('Atur lokasi saya'), findsOneWidget);
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('fetch_gps_button')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('fetch_gps_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('gps_success_banner')), findsOneWidget);
@@ -170,6 +174,10 @@ void main() {
         ),
       );
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('fetch_gps_button')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('fetch_gps_button')));
       await tester.pumpAndSettle();
 

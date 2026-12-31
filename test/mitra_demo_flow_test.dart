@@ -28,6 +28,7 @@ void main() {
           tester,
           find.byKey(const ValueKey('customer_demo_book_button')),
         );
+        expect(find.text('Isi detail pesanan'), findsOneWidget);
         await tap(
           tester,
           find.byKey(const ValueKey('customer_order_review_button')),
@@ -126,8 +127,9 @@ void main() {
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         1,
       );
-      expect(find.text('Pijat seluruh tubuh · Selesai'), findsOneWidget);
-      expect(find.text('Pijat seluruh tubuh · Ditolak'), findsOneWidget);
+      expect(find.text('Pijat seluruh tubuh'), findsNWidgets(2));
+      expect(find.text('Selesai'), findsOneWidget);
+      expect(find.text('Ditolak'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -187,6 +189,13 @@ void main() {
 }
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) {
+    await tester.dragUntilVisible(
+      finder,
+      find.byType(CustomScrollView),
+      const Offset(0, -300),
+    );
+  }
   await tester.ensureVisible(finder);
   await tester.tap(finder);
   await tester.pumpAndSettle();

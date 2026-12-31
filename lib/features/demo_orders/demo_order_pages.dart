@@ -188,12 +188,13 @@ class _DemoOrderListState extends State<DemoOrderList> {
                                   Expanded(
                                     child: Text(
                                       order.serviceName,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium?.copyWith(
-                                        color: mitraInk,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            color: mitraInk,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -269,11 +270,10 @@ class _DemoOrderListState extends State<DemoOrderList> {
                                   Expanded(
                                     child: Text(
                                       order.schedule,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodyMedium?.copyWith(
-                                        color: mitraInk,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(color: mitraInk),
                                     ),
                                   ),
                                 ],
@@ -293,11 +293,15 @@ class _DemoOrderListState extends State<DemoOrderList> {
                                   ),
                                   Text(
                                     '· ${order.durationMinutes} mnt',
-                                    style: Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
                                   ),
                                   Text(
                                     '· ${order.paymentMethod}',
-                                    style: Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
@@ -307,19 +311,20 @@ class _DemoOrderListState extends State<DemoOrderList> {
                               ),
                               Row(
                                 children: [
-                                  Text(
-                                    widget.mitra &&
-                                            order.status ==
-                                                DemoOrderStatus.waiting
-                                        ? 'Lihat detail & tanggapi'
-                                        : 'Lihat detail',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                      color: mitraTeal,
+                                  Expanded(
+                                    child: Text(
+                                      widget.mitra &&
+                                              order.status ==
+                                                  DemoOrderStatus.waiting
+                                          ? 'Lihat detail & tanggapi'
+                                          : 'Lihat detail',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                        color: mitraTeal,
+                                      ),
                                     ),
                                   ),
-                                  const Spacer(),
                                   const Icon(
                                     PhosphorIconsRegular.caretRight,
                                     size: 18,
@@ -523,10 +528,7 @@ class _OrderSummary extends StatelessWidget {
               '${order.serviceName} · ${order.durationMinutes} menit',
             ),
             ('Total harga', formatRupiah(order.price)),
-            (
-              'Pembayaran',
-              '${order.paymentMethod} (${order.paymentStatus})',
-            ),
+            ('Pembayaran', '${order.paymentMethod} (${order.paymentStatus})'),
             ('Jadwal', order.schedule),
             ('Alamat layanan', order.address),
             if (order.hasCoordinates)

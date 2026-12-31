@@ -23,7 +23,7 @@ void main() {
     );
 
     expect(find.bySemanticsLabel('Pilih mitra pijat'), findsOneWidget);
-    expect(find.bySemanticsLabel('Pesan'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pilih & pesan'), findsOneWidget);
     final historyTab = tester.getSemantics(
       find.byKey(const ValueKey('customer_nav_history')),
     );

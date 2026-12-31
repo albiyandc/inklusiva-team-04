@@ -251,8 +251,11 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                     value: _notes.text.trim(),
                   ),
                 const Divider(height: 16, color: Color(0xFFB8CECA)),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
                     Text(
                       'Total bayar',
@@ -370,15 +373,43 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                                 decoration: BoxDecoration(
                                   borderRadius: radius,
                                   border: selected
-                                      ? Border.all(
-                                          color: mitraTeal,
-                                          width: 1.5,
-                                        )
+                                      ? Border.all(color: mitraTeal, width: 1.5)
                                       : null,
                                 ),
-                                child: Row(
-                                  children: [
-                                    Icon(
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final compact =
+                                        constraints.maxWidth < 280 ||
+                                        MediaQuery.textScalerOf(
+                                              context,
+                                            ).scale(14) >
+                                            18;
+                                    final details = Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          service.name,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
+                                        ),
+                                        Text(
+                                          '${service.durationMinutes} menit',
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    );
+                                    final price = Text(
+                                      formatRupiah(service.price),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: mitraTealDark,
+                                      ),
+                                    );
+                                    final icon = Icon(
                                       selected
                                           ? PhosphorIconsFill.checkCircle
                                           : PhosphorIconsRegular.circle,
@@ -386,36 +417,37 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                                           ? mitraTeal
                                           : const Color(0xFF526461),
                                       size: 20,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
+                                    );
+                                    if (compact) {
+                                      return Column(
                                         crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                            CrossAxisAlignment.stretch,
                                         children: [
-                                          Text(
-                                            service.name,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.titleMedium,
+                                          Row(
+                                            children: [
+                                              icon,
+                                              const SizedBox(width: 10),
+                                              Expanded(child: details),
+                                            ],
                                           ),
-                                          Text(
-                                            '${service.durationMinutes} menit',
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
+                                          const SizedBox(height: 8),
+                                          Align(
+                                            alignment: Alignment.centerRight,
+                                            child: price,
                                           ),
                                         ],
-                                      ),
-                                    ),
-                                    Text(
-                                      formatRupiah(service.price),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: mitraTealDark,
-                                      ),
-                                    ),
-                                  ],
+                                      );
+                                    }
+                                    return Row(
+                                      children: [
+                                        icon,
+                                        const SizedBox(width: 10),
+                                        Expanded(child: details),
+                                        const SizedBox(width: 10),
+                                        price,
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
                             ),
@@ -432,7 +464,10 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _saving ? null : _pickDate,
-                  icon: const Icon(PhosphorIconsRegular.calendarBlank, size: 18),
+                  icon: const Icon(
+                    PhosphorIconsRegular.calendarBlank,
+                    size: 18,
+                  ),
                   label: Text(
                     _selectedDate != null
                         ? formatIndonesianDate(_selectedDate!)
@@ -573,8 +608,11 @@ class _CustomerOrderFlowPageState extends State<CustomerOrderFlowPage> {
                     color: mitraPanel,
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       const Text(
                         'Estimasi total',
@@ -925,13 +963,17 @@ class _CustomerOrderTile extends StatelessWidget {
                 const Divider(height: 20, color: Color(0xFFD5E4E1)),
                 Row(
                   children: [
-                    Text(
-                      'ID ${order.id}',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: mitraMuted),
+                    Expanded(
+                      child: Text(
+                        'ID ${order.id}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: mitraMuted),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     const Text(
                       'Lihat detail',
                       style: TextStyle(

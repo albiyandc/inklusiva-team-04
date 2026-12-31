@@ -70,10 +70,11 @@ void main() {
       expect(find.text('Atur lokasi'), findsOneWidget);
       expect(jsonDecode(requests[1].body)['id_user'], 19);
       await tester.enterText(find.byType(TextFormField), 'Alamat Uji No. 8');
-      await press(tester, 'Simpan lokasi');
+      await press(tester, 'Ambil dari GPS perangkat');
       expect(find.textContaining('Izin lokasi ditolak'), findsOneWidget);
       expect(requests, hasLength(2));
       service.allowed = true;
+      await press(tester, 'Ambil dari GPS perangkat');
       await press(tester, 'Simpan lokasi');
       expect(requests[2].url.path, '/api/v1/mitra/update-lat-long');
       expect(jsonDecode(requests[2].body), {
